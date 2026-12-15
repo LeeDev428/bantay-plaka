@@ -11,7 +11,7 @@
   {% if resident_status == 'APPROVED' %}
     <span class="inline-flex w-fit items-center px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-semibold">Resident account approved</span>
   {% elif resident_status == 'BLACKLISTED' %}
-    <span class="inline-flex w-fit max-w-full items-center px-3 py-1.5 rounded-full bg-red-100 text-red-700 text-xs font-semibold">Action needed: vehicle has an active blacklist record</span>
+    <span class="inline-flex w-fit max-w-full items-center px-3 py-1.5 rounded-full bg-red-100 text-red-700 text-xs font-semibold">Action needed: vehicle has an active blocklist record</span>
   {% elif resident_status == 'NOT_APPROVED' %}
     <span class="inline-flex w-fit items-center px-3 py-1.5 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold">Resident account not approved</span>
   {% else %}
@@ -48,7 +48,7 @@
   <div class="stat-card p-3 sm:p-5">
     <p class="text-[10px] sm:text-xs uppercase tracking-wide text-slate-500">Active alerts</p>
     <p class="text-2xl sm:text-3xl font-bold {% if active_blacklist %}text-red-600{% else %}text-emerald-600{% endif %} mt-1">{{ active_blacklist|length }}</p>
-    <p class="text-xs text-slate-500 mt-1">{% if active_blacklist %}Review the affected vehicle below{% else %}No active blacklist records{% endif %}</p>
+    <p class="text-xs text-slate-500 mt-1">{% if active_blacklist %}Review the affected vehicle below{% else %}No active blocklist records{% endif %}</p>
   </div>
 </div>
 

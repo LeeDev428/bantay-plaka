@@ -102,10 +102,10 @@ def manual_entry(request):
             )
             broadcast_log(log)
             if blacklist_entry:
-                blacklist_note = blacklist_entry.remarks or blacklist_entry.reason or 'Blacklisted plate.'
+                blacklist_note = blacklist_entry.remarks or blacklist_entry.reason or 'Blocklisted plate.'
                 messages.warning(
                     request,
-                    f'Log entry saved for {log.plate_number}. Plate is blacklisted: {blacklist_note}'
+                    f'Log entry saved for {log.plate_number}. Plate is on the blocklist: {blacklist_note}'
                 )
             else:
                 messages.success(request, f'Log entry saved for {log.plate_number}.')

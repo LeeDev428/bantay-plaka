@@ -120,7 +120,7 @@ These were the major blockers observed during debugging:
 2. Role-based dashboard (Admin, Guard).
 3. Live log table via WebSocket.
 4. Manual entry fallback.
-5. Blacklist support and visible alerting.
+5. Blocklist support and visible alerting.
 6. Snapshot storage for detections.
 
 ### Non-functional
@@ -213,7 +213,7 @@ Response JSON:
 3. status
 4. normalized_plate
 5. resident_match (bool)
-6. blacklisted (bool)
+6. blocklisted (bool)
 7. message
 
 ### Health endpoint
@@ -345,7 +345,7 @@ The rebuild is acceptable only if all pass:
 6. Plate detection creates logs in DB.
 7. Live dashboard updates through WebSocket.
 8. Manual entry creates logs and broadcasts.
-9. Blacklist detection blocks normal entry and shows alert.
+9. Blocklist detection blocks normal entry and shows an alert.
 10. If ANPR worker stops, dashboard explicitly shows STALE.
 
 ---
@@ -397,7 +397,7 @@ A. Backend
    - accepts plate_number, camera_role, confidence, snapshot_b64
    - normalizes plate
    - classifies resident/visitor
-   - applies blacklist checks
+   - applies blocklist checks
    - decides status (TIME_IN/TIME_OUT) based on camera_role
    - saves log + optional snapshot
    - broadcasts update via WebSocket
@@ -414,7 +414,7 @@ B. Frontend
    - live gate logs table
    - worker health badges (LIVE/STALE)
    - manual entry button
-3. Blacklist page and management UI.
+3. Blocklist page and management UI.
 4. Responsive design for desktop and laptop.
 
 C. ANPR engine

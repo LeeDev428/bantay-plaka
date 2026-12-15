@@ -38,7 +38,7 @@ def visitor_log_entry(request):
             visitor = form.save(commit=False)
 
             if _is_blacklisted(visitor.plate_number):
-                messages.error(request, f'Plate {visitor.plate_number} is blacklisted. Entry blocked.')
+                messages.error(request, f'Plate {visitor.plate_number} is on the blocklist. Entry blocked.')
                 return redirect('visitor_log_entry')
 
             visitor.logged_by = request.user
@@ -87,7 +87,7 @@ def visitor_list(request):
             if visitor_form.is_valid():
                 visitor = visitor_form.save(commit=False)
                 if _is_blacklisted(visitor.plate_number):
-                    messages.error(request, f'Plate {visitor.plate_number} is blacklisted. Entry blocked.')
+                    messages.error(request, f'Plate {visitor.plate_number} is on the blocklist. Entry blocked.')
                 else:
                     visitor.logged_by = request.user
                     visitor.save()
@@ -349,7 +349,7 @@ def visitor_export_pdf(request):
 
 
 @login_required
-@audit_export('blacklist report (Excel)')
+@audit_export('blocklist report (Excel)')
 def blacklist_export_excel(request):
     if request.user.is_resident():
         messages.error(request, 'Access denied.')
@@ -391,7 +391,7 @@ def blacklist_export_excel(request):
         ])
 
     return build_excel_response(
-        'bantayplaka_blacklist', 'Blacklist',
+        'bantayplaka_blocklist', 'Blocklist',
         headers=['#', 'Plate', 'Tag', 'Reason', 'Remarks', 'Status', 'Created By', 'Created At'],
         col_widths=[5, 14, 16, 28, 36, 12, 20, 20],
         rows=rows,
@@ -404,12 +404,12 @@ def blacklist_export_excel(request):
             ('High Risk', sum(1 for r in rows if r[2] == 'High Risk')),
             ('Watchlist', sum(1 for r in rows if r[2] == 'Watchlist')),
         ],
-        chart_data=build_export_chart_data(rows, 2, 7, 'Blacklist by Risk Tag'),
+        chart_data=build_export_chart_data(rows, 2, 7, 'Blocklist by Risk Tag'),
     )
 
 
 @login_required
-@audit_export('blacklist report (PDF)')
+@audit_export('blocklist report (PDF)')
 def blacklist_export_pdf(request):
     if request.user.is_resident():
         messages.error(request, 'Access denied.')
@@ -449,9 +449,9 @@ def blacklist_export_pdf(request):
             timezone.localtime(entry.created_at).strftime('%Y-%m-%d %H:%M:%S') if entry.created_at else '—',
         ])
 
-    chart_data = build_export_chart_data(rows, 1, 6, 'Blacklist by Risk Tag')
+    chart_data = build_export_chart_data(rows, 1, 6, 'Blocklist by Risk Tag')
     return build_pdf_response(
-        'bantayplaka_blacklist', 'Bantay Plaka — Blacklist Report',
+        'bantayplaka_blocklist', 'Bantay Plaka — Blocklist Report',
         headers=['Plate', 'Tag', 'Reason', 'Remarks', 'Status', 'Created By', 'Created At'],
         col_widths_mm=[26, 22, 40, 64, 18, 34, 34],
         rows=rows,
@@ -490,11 +490,11 @@ def blacklist_list(request):
                 record_user_activity(
                     actor=request.user,
                     action=UserActivity.ACTION_CREATE,
-                    summary=f'Added blacklist entry for {entry.plate_number}',
-                    target_type='blacklist',
+                    summary=f'Added blocklist entry for {entry.plate_number}',
+                    target_type='blocklist',
                     target_id=entry.pk,
                 )
-                messages.success(request, f'Plate {entry.plate_number} added to blacklist.')
+                messages.success(request, f'Plate {entry.plate_number} added to the blocklist.')
             else:
                 entry.tag = form.cleaned_data.get('tag', entry.tag)
                 entry.reason = form.cleaned_data['reason']
@@ -504,11 +504,11 @@ def blacklist_list(request):
                 record_user_activity(
                     actor=request.user,
                     action=UserActivity.ACTION_UPDATE,
-                    summary=f'Reactivated/updated blacklist entry for {entry.plate_number}',
-                    target_type='blacklist',
+                    summary=f'Reactivated/updated blocklist entry for {entry.plate_number}',
+                    target_type='blocklist',
                     target_id=entry.pk,
                 )
-                messages.success(request, f'Plate {entry.plate_number} is now active in blacklist.')
+                messages.success(request, f'Plate {entry.plate_number} is now active on the blocklist.')
             return redirect('blacklist_list')
 
     tag_q = request.GET.get('tag', '').strip()
@@ -558,11 +558,11 @@ def blacklist_toggle(request, pk):
         record_user_activity(
             actor=request.user,
             action=UserActivity.ACTION_ACTIVATE if entry.is_active else UserActivity.ACTION_DEACTIVATE,
-            summary=f'{state.capitalize()} blacklist entry for {entry.plate_number}',
-            target_type='blacklist',
+            summary=f'{state.capitalize()} blocklist entry for {entry.plate_number}',
+            target_type='blocklist',
             target_id=entry.pk,
         )
-        messages.success(request, f'Blacklist entry for {entry.plate_number} {state}.')
+        messages.success(request, f'Blocklist entry for {entry.plate_number} {state}.')
     return redirect(request.POST.get('next', 'blacklist_list'))
 
 
@@ -584,13 +584,13 @@ def blacklist_edit(request, pk):
             record_user_activity(
                 actor=request.user,
                 action=UserActivity.ACTION_UPDATE,
-                summary=f'Updated blacklist entry for {entry.plate_number}',
-                target_type='blacklist',
+                summary=f'Updated blocklist entry for {entry.plate_number}',
+                target_type='blocklist',
                 target_id=entry.pk,
             )
-            messages.success(request, f'Blacklist entry for {entry.plate_number} updated.')
+            messages.success(request, f'Blocklist entry for {entry.plate_number} updated.')
         else:
-            messages.error(request, 'Failed to update blacklist entry.')
+            messages.error(request, 'Failed to update blocklist entry.')
     return redirect(request.POST.get('next', 'blacklist_list'))
 
 
@@ -611,11 +611,11 @@ def blacklist_cancel(request, pk):
         record_user_activity(
             actor=request.user,
             action=UserActivity.ACTION_DEACTIVATE,
-            summary=f'Cancelled blacklist entry for {entry.plate_number}',
-            target_type='blacklist',
+            summary=f'Cancelled blocklist entry for {entry.plate_number}',
+            target_type='blocklist',
             target_id=entry.pk,
         )
-        messages.success(request, f'Blacklist for {entry.plate_number} cancelled.')
+        messages.success(request, f'Blocklist entry for {entry.plate_number} cancelled.')
     return redirect(request.POST.get('next', 'blacklist_list'))
 
 
@@ -635,9 +635,9 @@ def blacklist_archive(request, pk):
         record_user_activity(
             actor=request.user,
             action=UserActivity.ACTION_ARCHIVE,
-            summary=f'Archived blacklist entry for {entry.plate_number}',
-            target_type='blacklist',
+            summary=f'Archived blocklist entry for {entry.plate_number}',
+            target_type='blocklist',
             target_id=entry.pk,
         )
-        messages.success(request, f'Blacklist entry for {entry.plate_number} archived.')
+        messages.success(request, f'Blocklist entry for {entry.plate_number} archived.')
     return redirect(request.POST.get('next', 'blacklist_list'))

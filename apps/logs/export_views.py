@@ -98,7 +98,7 @@ def export_logs_excel(request):
             ('Time Out',         sum(1 for r in rows if r[2] == 'Time Out')),
             ('Resident Entries', sum(1 for r in rows if r[3] == 'Resident')),
             ('Visitor Entries',  sum(1 for r in rows if r[3] == 'Visitor')),
-            ('Blacklisted Hits', sum(1 for r in rows if r[7])),
+            ('Blocklisted Hits', sum(1 for r in rows if r[7])),
         ],
         date_from=date_from, date_to=date_to,
         chart_data=chart_data,

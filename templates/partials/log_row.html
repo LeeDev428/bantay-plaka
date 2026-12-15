@@ -24,12 +24,12 @@
       {% endif %}
       {% if log.blacklist_tag %}
       <span class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-red-100 text-red-700"
-        title="{{ log.blacklist_tag_display|default:log.blacklist_tag }}: {{ log.blacklist_remarks|default:log.blacklist_reason|default:'Blacklisted plate detected.' }}">
+        title="{{ log.blacklist_tag_display|default:log.blacklist_tag }}: {{ log.blacklist_remarks|default:log.blacklist_reason|default:'Blocklisted plate detected.' }}">
         <i class="fa fa-shield-halved text-xs"></i>
       </span>
       {% else %}
       <span class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"
-        title="No blacklist alert">
+        title="No blocklist alert">
         <i class="fa fa-circle-check text-xs"></i>
       </span>
       {% endif %}

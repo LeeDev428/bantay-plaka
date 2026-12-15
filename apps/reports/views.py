@@ -223,7 +223,7 @@ def export_csv(request):
     writer = csv.writer(response)
     writer.writerow([
         'Plate Number', 'Camera Role', 'Entry Type', 'Status', 'Source',
-        'Resident/Visitor Name', 'Blacklist Tag', 'Blacklist Remarks', 'Logged By', 'Timestamp (Asia/Manila)',
+        'Resident/Visitor Name', 'Blocklist Tag', 'Blocklist Remarks', 'Logged By', 'Timestamp (Asia/Manila)',
     ])
 
     bl_map = get_active_blacklist_map([log.plate_number for log in logs])
@@ -353,7 +353,7 @@ def export_excel(request):
             ('Time Out',         sum(1 for r in rows if r[2] == 'Time Out')),
             ('Resident Entries', sum(1 for r in rows if r[3] == 'Resident')),
             ('Visitor Entries',  sum(1 for r in rows if r[3] == 'Visitor')),
-            ('Blacklisted Hits', sum(1 for r in rows if r[7])),
+            ('Blocklisted Hits', sum(1 for r in rows if r[7])),
         ],
         date_from=date_from, date_to=date_to,
         chart_data=build_export_chart_data(rows, 2, 10, 'Vehicle Logs by Status'),

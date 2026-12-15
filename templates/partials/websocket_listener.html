@@ -92,7 +92,7 @@
         <div class="flex items-start gap-3">
           <i class="fa fa-triangle-exclamation text-red-600 text-2xl mt-0.5"></i>
           <div class="flex-1">
-            <p class="text-red-700 font-bold text-lg leading-tight">${data.title || 'Blacklisted Vehicle Detected'}</p>
+            <p class="text-red-700 font-bold text-lg leading-tight">${data.title || 'Blocklisted Vehicle Detected'}</p>
             <p class="text-red-700 text-sm mt-1">${data.message || ''}</p>
           </div>
           <button id="close-blacklist-alert" class="text-red-500 hover:text-red-700">
@@ -255,8 +255,8 @@
       ? `<button type="button" data-media-preview data-preview-type="image" data-preview-url="${safeSnapshotUrl}" data-preview-title="Plate snapshot — ${safePlate}" class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100" title="View plate snapshot" aria-label="View plate snapshot for ${safePlate}"><i class="fa fa-image text-xs"></i></button>`
       : '<span class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-slate-100 text-slate-400" title="No snapshot attached"><i class="fa fa-image text-xs"></i></span>';
     const blacklistEvidence = data.blacklist_tag
-      ? `<span class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-red-100 text-red-700" title="${safeTag}: ${safeRemarks || 'Blacklisted plate detected.'}"><i class="fa fa-shield-halved text-xs"></i></span>`
-      : '<span class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-emerald-50 text-emerald-600" title="No blacklist alert"><i class="fa fa-circle-check text-xs"></i></span>';
+      ? `<span class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-red-100 text-red-700" title="${safeTag}: ${safeRemarks || 'Blocklisted plate detected.'}"><i class="fa fa-shield-halved text-xs"></i></span>`
+      : '<span class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-emerald-50 text-emerald-600" title="No blocklist alert"><i class="fa fa-circle-check text-xs"></i></span>';
     const evidenceCell = `<div class="flex items-center gap-2">${snapshotEvidence}${blacklistEvidence}</div>`;
 
     const statusBadge = data.status === 'TIME_IN'

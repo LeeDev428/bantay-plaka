@@ -35,7 +35,7 @@ ARCHIVE_REGISTRY = {
     },
     "blacklist": {
         "model": BlacklistEntry,
-        "label": "Blacklist Entries",
+        "label": "Blocklist Entries",
         "display_fields": ["plate_number", "tag", "reason"],
     },
     "visitors": {

@@ -92,16 +92,16 @@ def broadcast_log(vehicle_log: VehicleLog):
 
 
 def broadcast_blacklist_alert(plate_number: str, tag: str = '', remarks: str = ''):
-    """Push a high-visibility alert when a blacklisted plate is detected."""
+    """Push a high-visibility alert when a blocklisted plate is detected."""
     details = f' [{tag}]' if tag else ''
     _send_group_message_async({
         'type': 'blacklist_alert',
         'data': {
             'event_type': 'blacklist_alert',
             'plate_number': plate_number,
-            'title': 'Blacklisted Vehicle Detected',
+            'title': 'Blocklisted Vehicle Detected',
             'message': (
-                f'Plate {plate_number}{details} is in blacklist. '
+                f'Plate {plate_number}{details} is on the blocklist. '
                 f'{remarks or "Please cooperate and proceed to the guard for verification and proper action."}'
             ),
             'tag': tag,

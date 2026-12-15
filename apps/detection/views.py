@@ -674,7 +674,7 @@ def ingest_plate(request):
                     )
                     # Only hard-block; watchlist and high-risk still get a log entry.
                     if not blacklist_entry.tag in {BlacklistEntry.TAG_WATCHLIST, BlacklistEntry.TAG_HIGH_RISK}:
-                        return JsonResponse({'ok': False, 'blocked': True, 'error': 'Plate is blacklisted'}, status=403)
+                        return JsonResponse({'ok': False, 'blocked': True, 'error': 'Plate is on the blocklist'}, status=403)
 
                 status = _next_status_for_plate(plate, camera_role)
 

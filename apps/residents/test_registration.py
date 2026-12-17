@@ -2,7 +2,9 @@ from django import forms
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, RequestFactory, SimpleTestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.core import mail
+from django.urls import reverse
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -12,6 +14,78 @@ from apps.residents.management.commands.migrate_registration_documents import Co
 from apps.residents.storage import PrivateRegistrationDocumentStorage
 from apps.residents.validators import MAX_DOCUMENT_SIZE, validate_uploaded_document
 from apps.residents.views import resident_id_document
+from apps.residents.models import Resident
+from apps.accounts.models import User
+
+
+@override_settings(
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage',
+)
+class ResidentRejectAndReapplyTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username='resident_admin',
+            password='SecurePass123!',
+            role=User.ROLE_ADMIN,
+        )
+        self.resident_user = User.objects.create_user(
+            username='jane_reapply',
+            email='jane@example.com',
+            password='SecurePass123!',
+            role=User.ROLE_RESIDENT,
+            is_active=False,
+        )
+        self.resident = Resident.objects.create(
+            user=self.resident_user,
+            first_name='Jane',
+            last_name='Reapply',
+            address='Paragon Village',
+            is_approved=False,
+        )
+
+    def test_reject_sends_reason_to_resident_email(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse('resident_reject', args=[self.resident.pk]),
+            {'reason': 'The uploaded ID is unclear.'},
+        )
+
+        self.assertRedirects(response, reverse('resident_list'))
+        self.resident.refresh_from_db()
+        self.assertEqual(self.resident.approval_reason, 'The uploaded ID is unclear.')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['jane@example.com'])
+        self.assertIn('The uploaded ID is unclear.', mail.outbox[0].body)
+
+    def test_rejected_resident_email_can_submit_reapplication(self):
+        self.resident.is_approved = False
+        self.resident.approved_by = self.admin
+        self.resident.save(update_fields=['is_approved', 'approved_by'])
+        form = ResidentSignupForm(data={
+            'email': 'jane@example.com',
+            'password1': 'NewPass123!',
+            'password2': 'NewPass123!',
+            'first_name': 'Jane',
+            'middle_name': '',
+            'last_name': 'Reapply',
+            'suffix': '',
+            'sex': 'FEMALE',
+            'birth_date': '1995-05-10',
+            'contact_number': '09123456789',
+            'telephone_number': '',
+            'blk_number': '',
+            'lot_number': '',
+            'house_number': '',
+            'street_name': 'Main Street',
+            'address': 'Blk 1 Lot 2',
+            'valid_id_type': 'DRIVERS_LICENSE',
+            'privacy_consent': True,
+            'terms_consent': True,
+        }, files={
+            'valid_id_image': SimpleUploadedFile('id.jpg', b'\xff\xd8\xff\x00document'),
+        })
+        self.assertTrue(form.is_valid(), form.errors.as_text())
 
 
 class RegistrationDocumentValidationTests(SimpleTestCase):

@@ -225,7 +225,7 @@
                 data-archive-url="{% url 'resident_delete' resident.pk %}"
                 data-username="{{ resident.user.username|default:'' }}"
               >
-                <i class="fa fa-eye text-xs"></i>
+                <i class="fa fa-eye text-xs"></i><span class="ml-1">View</span>
               </button>
               <button type="button"
                 class="btn btn-ghost btn-xs text-slate-500 hover:text-blue-600"
@@ -248,7 +248,7 @@
                 data-id-type="{{ resident.valid_id_type|default:'' }}"
                 {% if resident.has_valid_id_document %}data-id-url="{% url 'resident_id_document' resident.pk %}"{% endif %}
               >
-                <i class="fa fa-pen text-xs"></i>
+                <i class="fa fa-pen text-xs"></i><span class="ml-1">Edit</span>
               </button>
             </div>
           </td>
@@ -262,24 +262,7 @@
   </div>
 
   {% if residents.paginator.num_pages > 1 %}
-    <div class="px-4 py-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <p class="text-xs text-slate-500">
-        Showing page {{ residents.number }} of {{ residents.paginator.num_pages }}
-      </p>
-      <div class="join">
-        {% if residents.has_previous %}
-          <a class="join-item btn btn-sm" href="?q={{ q|urlencode }}&status={{ status_q|urlencode }}&vehicles={{ vehicles_q|urlencode }}&page={{ residents.previous_page_number }}">Prev</a>
-        {% else %}
-          <button class="join-item btn btn-sm btn-disabled">Prev</button>
-        {% endif %}
-        <button class="join-item btn btn-sm btn-active">{{ residents.number }}</button>
-        {% if residents.has_next %}
-          <a class="join-item btn btn-sm" href="?q={{ q|urlencode }}&status={{ status_q|urlencode }}&vehicles={{ vehicles_q|urlencode }}&page={{ residents.next_page_number }}">Next</a>
-        {% else %}
-          <button class="join-item btn btn-sm btn-disabled">Next</button>
-        {% endif %}
-      </div>
-    </div>
+    {% include 'partials/pagination.html' with page_obj=residents base_query=request.GET.urlencode %}
   {% endif %}
 </div>
 
@@ -543,16 +526,16 @@
 
 <div id="reject-resident-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
   <div class="bg-white rounded-xl border border-slate-200 w-full max-w-md mx-4 p-6" role="dialog" aria-modal="true" aria-labelledby="reject-modal-title">
-    <div class="flex items-center justify-center w-10 h-10 rounded-full bg-amber-50 mb-4">
-      <i class="fa fa-hourglass-half text-amber-600"></i>
+    <div class="flex items-center justify-center w-10 h-10 rounded-full bg-red-50 mb-4">
+      <i class="fa fa-ban text-red-600"></i>
     </div>
-    <p class="text-base font-semibold text-slate-800 mb-1" id="reject-modal-title">Set resident as pending/inactive</p>
-    <p class="text-sm text-slate-500 mb-3">Provide a reason — this will be visible to the resident.</p>
-    <textarea id="reject-reason" rows="3" class="textarea textarea-bordered w-full text-sm resize-none">Registration requirements were not satisfied.</textarea>
+    <p class="text-base font-semibold text-slate-800 mb-1" id="reject-modal-title">Reject resident registration</p>
+    <p class="text-sm text-slate-500 mb-3">Provide a reason. It will be emailed to the resident for re-application.</p>
+    <textarea id="reject-reason" rows="3" required class="textarea textarea-bordered w-full text-sm resize-none">Registration requirements were not satisfied.</textarea>
     <div class="flex justify-end gap-2 mt-4">
       <button type="button" id="reject-cancel" class="btn btn-sm btn-ghost">Cancel</button>
-      <button type="button" id="reject-confirm" class="btn btn-sm bg-amber-100 hover:bg-amber-200 border-0 text-amber-700">
-        <i class="fa fa-hourglass-half mr-1"></i> Confirm
+      <button type="button" id="reject-confirm" class="btn btn-sm bg-red-600 hover:bg-red-700 border-0 text-white">
+        <i class="fa fa-ban mr-1"></i> Reject
       </button>
     </div>
   </div>
@@ -858,8 +841,13 @@
   document.getElementById('reject-cancel').addEventListener('click', () => { rejectModal.classList.add('hidden'); activeRejectForm = null; });
   document.getElementById('reject-confirm').addEventListener('click', () => {
     if (!activeRejectForm) return;
+    const reason = document.getElementById('reject-reason').value.trim();
+    if (!reason) {
+      document.getElementById('reject-reason').focus();
+      return;
+    }
     const input = activeRejectForm.querySelector('input[name="reason"]');
-    if (input) input.value = document.getElementById('reject-reason').value.trim() || 'Registration requirements were not satisfied.';
+    if (input) input.value = reason;
     activeRejectForm.submit();
     rejectModal.classList.add('hidden');
   });

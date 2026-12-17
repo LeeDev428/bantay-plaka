@@ -6,6 +6,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.core.mail import send_mail
+from django.conf import settings
 from pathlib import PurePath
 import mimetypes
 
@@ -316,10 +318,14 @@ def resident_approve(request, pk):
 def resident_reject(request, pk):
     resident = get_object_or_404(Resident.objects.select_related('user'), pk=pk)
     if request.method == 'POST':
+        reason = (request.POST.get('reason') or '').strip()
+        if not reason:
+            messages.error(request, 'A rejection reason is required.')
+            return redirect('resident_list')
         resident.is_approved = False
         resident.approved_by = request.user
         resident.approved_at = timezone.now()
-        resident.approval_reason = (request.POST.get('reason') or '').strip() or 'Registration requirements were not satisfied.'
+        resident.approval_reason = reason
         resident.save(update_fields=['is_approved', 'approved_by', 'approved_at', 'approval_reason', 'updated_at'])
         if resident.user:
             resident.user.is_active = False
@@ -331,7 +337,26 @@ def resident_reject(request, pk):
             target_type='resident',
             target_id=resident.pk,
         )
-        messages.success(request, f'{resident.full_name} has been marked as pending/inactive.')
+        email_sent = False
+        if resident.user and resident.user.email:
+            email_sent = send_mail(
+                subject='BantayPlaka Resident Registration Rejected',
+                message=(
+                    f'Hello {resident.full_name},\n\n'
+                    'Your BantayPlaka resident registration was rejected by an administrator.\n\n'
+                    f'Reason: {reason}\n\n'
+                    'You may correct your registration details and submit a new application from '
+                    'the Resident Registration page.\n\n'
+                    'BantayPlaka Administration'
+                ),
+                from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None) or None,
+                recipient_list=[resident.user.email],
+                fail_silently=True,
+            )
+        if email_sent:
+            messages.success(request, f'{resident.full_name} was rejected and notified by email.')
+        else:
+            messages.warning(request, f'{resident.full_name} was rejected, but the rejection email could not be sent.')
     return redirect('resident_list')
 
 

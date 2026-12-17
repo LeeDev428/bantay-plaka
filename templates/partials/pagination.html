@@ -1,0 +1,56 @@
+<div class="px-4 py-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  <p class="text-xs text-slate-500">
+    Showing page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+  </p>
+  <div class="flex items-center gap-1" data-pagination>
+    {% if page_obj.has_previous %}
+      <button type="button" class="btn btn-sm" data-go-page="{{ page_obj.previous_page_number }}">PREV</button>
+    {% else %}
+      <button type="button" class="btn btn-sm btn-disabled">PREV</button>
+    {% endif %}
+    {% if page_obj.number != 1 %}
+      <button type="button" class="btn btn-sm" data-go-page="1" title="Go to page 1">1</button>
+    {% endif %}
+    {% if page_obj.number != 1 and page_obj.number != page_obj.paginator.num_pages %}
+      <button type="button" class="btn btn-sm bg-blue-600 hover:bg-blue-700 border-0 text-white" data-open-page-number title="Click to enter a page number">
+        {{ page_obj.number }}
+      </button>
+    {% elif page_obj.number == 1 or page_obj.number == page_obj.paginator.num_pages %}
+      <button type="button" class="btn btn-sm bg-blue-600 hover:bg-blue-700 border-0 text-white" data-open-page-number title="Click to enter a page number">
+        {{ page_obj.number }}
+      </button>
+    {% endif %}
+    {% if page_obj.paginator.num_pages > 1 and page_obj.number != page_obj.paginator.num_pages %}
+      <button type="button" class="btn btn-sm" data-go-page="{{ page_obj.paginator.num_pages }}" title="Go to page {{ page_obj.paginator.num_pages }}">{{ page_obj.paginator.num_pages }}</button>
+    {% endif %}
+    {% if page_obj.has_next %}
+      <button type="button" class="btn btn-sm" data-go-page="{{ page_obj.next_page_number }}">NEXT</button>
+    {% else %}
+      <button type="button" class="btn btn-sm btn-disabled">NEXT</button>
+    {% endif %}
+  </div>
+  <script>
+  (function () {
+    function goToPage(page, maxPages) {
+      const target = Math.min(Math.max(parseInt(page, 10) || 1, 1), maxPages);
+      const url = new URL(window.location.href);
+      url.searchParams.set('page', String(target));
+      window.location.href = url.toString();
+    }
+    document.querySelectorAll('[data-pagination]').forEach((control) => {
+      if (control.dataset.initialized === 'true') return;
+      control.dataset.initialized = 'true';
+      control.querySelectorAll('[data-go-page]').forEach((button) => {
+        button.addEventListener('click', () => goToPage(button.dataset.goPage, {{ page_obj.paginator.num_pages }}));
+      });
+      const pageButton = control.querySelector('[data-open-page-number]');
+      if (pageButton) {
+        pageButton.addEventListener('click', () => {
+          const page = window.prompt('Enter page number:', '{{ page_obj.number }}');
+          if (page !== null) goToPage(page, {{ page_obj.paginator.num_pages }});
+        });
+      }
+    });
+  })();
+  </script>
+</div>

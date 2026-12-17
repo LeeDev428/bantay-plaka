@@ -178,22 +178,7 @@
   </div>
 
   {% if vehicles.paginator.num_pages > 1 %}
-    <div class="px-4 py-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <p class="text-xs text-slate-500">Showing page {{ vehicles.number }} of {{ vehicles.paginator.num_pages }}</p>
-      <div class="join">
-        {% if vehicles.has_previous %}
-          <a class="join-item btn btn-sm" href="?q={{ q|urlencode }}&type={{ type_q|urlencode }}&page={{ vehicles.previous_page_number }}">Prev</a>
-        {% else %}
-          <button class="join-item btn btn-sm btn-disabled">Prev</button>
-        {% endif %}
-        <button class="join-item btn btn-sm btn-active">{{ vehicles.number }}</button>
-        {% if vehicles.has_next %}
-          <a class="join-item btn btn-sm" href="?q={{ q|urlencode }}&type={{ type_q|urlencode }}&page={{ vehicles.next_page_number }}">Next</a>
-        {% else %}
-          <button class="join-item btn btn-sm btn-disabled">Next</button>
-        {% endif %}
-      </div>
-    </div>
+    {% include 'partials/pagination.html' with page_obj=vehicles base_query=request.GET.urlencode %}
   {% endif %}
 </div>
 

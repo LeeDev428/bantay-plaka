@@ -87,7 +87,8 @@ class LoginForm(AuthenticationForm):
                                     return self.cleaned_data
 
                             raise ValidationError(
-                                'Your account is pending admin approval. Please wait for activation before logging in.',
+                                'Your registration was rejected or is pending admin approval. '
+                                'If rejected, review the reason sent to your email and submit a re-application.',
                                 code='inactive',
                             )
 
@@ -105,7 +106,8 @@ class LoginForm(AuthenticationForm):
                         self.user_cache.is_active = False
                         self.user_cache.save(update_fields=['is_active'])
                     raise ValidationError(
-                        'Your account is pending admin approval. Please wait for activation before logging in.',
+                        'Your registration was rejected or is pending admin approval. '
+                        'If rejected, review the reason sent to your email and submit a re-application.',
                         code='inactive',
                     )
 
@@ -225,8 +227,16 @@ class ResidentSignupForm(forms.Form):
 
     def clean_email(self):
         email = self.cleaned_data['email'].strip().lower()
-        if User.objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError('Email address is already in use.')
+        existing = User.objects.select_related('resident_profile').filter(email__iexact=email).first()
+        if existing:
+            resident_profile = getattr(existing, 'resident_profile', None)
+            if not (
+                existing.role == User.ROLE_RESIDENT
+                and resident_profile
+                and not resident_profile.is_approved
+                and resident_profile.approved_by_id
+            ):
+                raise forms.ValidationError('Email address is already in use.')
         return email
 
     def clean_contact_number(self):
@@ -276,50 +286,78 @@ class ResidentSignupForm(forms.Form):
             street_number_parts.append(f'House {house}')
         street_number = ' '.join(street_number_parts)
 
+        existing_email_user = User.objects.select_related('resident_profile').filter(
+            email__iexact=self.cleaned_data['email']
+        ).first()
+        existing_resident = (
+            getattr(existing_email_user, 'resident_profile', None)
+            if existing_email_user
+            and existing_email_user.role == User.ROLE_RESIDENT
+            else None
+        )
+        if existing_resident and existing_resident.is_approved:
+            existing_email_user = None
+            existing_resident = None
+
         username_base = slugify(
             f"{self.cleaned_data['first_name']} {self.cleaned_data['last_name']}"
         ).replace('-', '_')[:140] or 'resident'
-        username = username_base
-        suffix = 1
-        while User.objects.filter(username__iexact=username).exists():
-            username = f'{username_base[:140 - len(str(suffix))]}{suffix}'
-            suffix += 1
+        if existing_email_user:
+            user = existing_email_user
+            user.first_name = self.cleaned_data['first_name']
+            user.last_name = self.cleaned_data['last_name']
+            user.contact_number = self.cleaned_data['contact_number']
+            user.is_active = False
+            user.set_password(self.cleaned_data['password1'])
+            user.save(update_fields=['first_name', 'last_name', 'contact_number', 'is_active', 'password'])
+            resident = existing_resident
+        else:
+            username = username_base
+            suffix = 1
+            while User.objects.filter(username__iexact=username).exists():
+                username = f'{username_base[:140 - len(str(suffix))]}{suffix}'
+                suffix += 1
+            user = User(
+                username=username,
+                email=self.cleaned_data['email'],
+                first_name=self.cleaned_data['first_name'],
+                last_name=self.cleaned_data['last_name'],
+                role=User.ROLE_RESIDENT,
+                contact_number=self.cleaned_data['contact_number'],
+                is_active=False,
+            )
+            user.set_password(self.cleaned_data['password1'])
+            user.save()
+            resident = Resident(user=user)
 
-        user = User(
-            username=username,
-            email=self.cleaned_data['email'],
-            first_name=self.cleaned_data['first_name'],
-            last_name=self.cleaned_data['last_name'],
-            role=User.ROLE_RESIDENT,
-            contact_number=self.cleaned_data['contact_number'],
-            is_active=False,
-        )
-        user.set_password(self.cleaned_data['password1'])
-        user.save()
+        resident.first_name = self.cleaned_data['first_name']
+        resident.middle_name = self.cleaned_data.get('middle_name', '')
+        resident.last_name = self.cleaned_data['last_name']
+        resident.suffix = self.cleaned_data.get('suffix', '')
+        resident.sex = self.cleaned_data.get('sex', '')
+        resident.birth_date = self.cleaned_data.get('birth_date')
+        resident.age = self.cleaned_data.get('computed_age')
+        resident.contact_number = self.cleaned_data['contact_number']
+        resident.telephone_number = self.cleaned_data.get('telephone_number', '')
+        resident.address = self.cleaned_data['address']
+        resident.street_number = street_number
+        resident.street_name = self.cleaned_data.get('street_name', '')
+        resident.valid_id_type = self.cleaned_data.get('valid_id_type', '')
+        resident.valid_id_image = self.cleaned_data.get('valid_id_image')
+        resident.privacy_consent_at = timezone.now()
+        resident.privacy_notice_version = PRIVACY_NOTICE_VERSION
+        resident.terms_consent_at = timezone.now()
+        resident.terms_version = TERMS_VERSION
+        resident.is_approved = False
+        resident.approved_by = None
+        resident.approved_at = None
+        resident.approval_reason = ''
+        resident.registered_by = None
+        resident.save()
 
-        resident = Resident.objects.create(
-            user=user,
-            first_name=self.cleaned_data['first_name'],
-            middle_name=self.cleaned_data.get('middle_name', ''),
-            last_name=self.cleaned_data['last_name'],
-            suffix=self.cleaned_data.get('suffix', ''),
-            sex=self.cleaned_data.get('sex', ''),
-            birth_date=self.cleaned_data.get('birth_date'),
-            age=self.cleaned_data.get('computed_age'),
-            contact_number=self.cleaned_data['contact_number'],
-            telephone_number=self.cleaned_data.get('telephone_number', ''),
-            address=self.cleaned_data['address'],
-            street_number=street_number,
-            street_name=self.cleaned_data.get('street_name', ''),
-            valid_id_type=self.cleaned_data.get('valid_id_type', ''),
-            valid_id_image=self.cleaned_data.get('valid_id_image'),
-            privacy_consent_at=timezone.now(),
-            privacy_notice_version=PRIVACY_NOTICE_VERSION,
-            terms_consent_at=timezone.now(),
-            terms_version=TERMS_VERSION,
-            is_approved=False,
-            registered_by=None,
-        )
+        if existing_resident:
+            for old_vehicle in resident.vehicles.filter(is_archived=False):
+                old_vehicle.archive(user=user)
         deleted_vehicle_forms = vehicle_formset.deleted_forms
         for vehicle_form in vehicle_formset.forms:
             if vehicle_form in deleted_vehicle_forms:

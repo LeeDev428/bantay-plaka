@@ -392,8 +392,8 @@
         <form id="resident-info-reject-form" method="post" action="">
           {% csrf_token %}
           <input type="hidden" name="reason" value="Registration requirements were not satisfied.">
-          <button type="submit" class="btn btn-sm bg-amber-100 hover:bg-amber-200 border-0 text-amber-700">
-            <i class="fa fa-hourglass-half mr-1"></i> Set Pending
+          <button type="submit" class="btn btn-sm bg-red-100 hover:bg-red-200 border-0 text-red-700">
+            <i class="fa fa-ban mr-1"></i> Reject
           </button>
         </form>
         <form id="resident-info-approve-form" method="post" action="">
@@ -684,7 +684,7 @@
         rejectForm.classList.remove('hidden');
       } else if (button.dataset.status === 'Pending') {
         approveForm.classList.remove('hidden');
-        rejectForm.classList.add('hidden');
+        rejectForm.classList.remove('hidden');
       } else {
         approveForm.classList.remove('hidden');
         rejectForm.classList.remove('hidden');

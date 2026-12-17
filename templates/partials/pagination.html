@@ -46,11 +46,77 @@
       const pageButton = control.querySelector('[data-open-page-number]');
       if (pageButton) {
         pageButton.addEventListener('click', () => {
-          const page = window.prompt('Enter page number:', '{{ page_obj.number }}');
-          if (page !== null) goToPage(page, {{ page_obj.paginator.num_pages }});
+          const modal = document.getElementById('pagination-page-modal');
+          if (!modal) return;
+          const input = document.getElementById('pagination-page-input');
+          input.value = '{{ page_obj.number }}';
+          input.max = '{{ page_obj.paginator.num_pages }}';
+          modal.dataset.maxPages = '{{ page_obj.paginator.num_pages }}';
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          input.focus();
+          input.select();
         });
       }
     });
   })();
   </script>
 </div>
+
+<div id="pagination-page-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/60 px-4" role="dialog" aria-modal="true" aria-labelledby="pagination-page-title">
+  <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+    <div class="mb-4 flex items-start justify-between gap-3">
+      <div>
+        <h2 id="pagination-page-title" class="text-lg font-bold text-slate-800">Go to page</h2>
+        <p class="mt-1 text-sm text-slate-500">Enter a page number from 1 to {{ page_obj.paginator.num_pages }}.</p>
+      </div>
+      <button type="button" id="pagination-page-close" class="text-slate-400 hover:text-slate-600" aria-label="Close">
+        <i class="fa fa-xmark text-lg"></i>
+      </button>
+    </div>
+    <form id="pagination-page-form">
+      <label for="pagination-page-input" class="mb-1.5 block text-sm font-medium text-slate-700">Page number</label>
+      <input id="pagination-page-input" type="number" min="1" max="{{ page_obj.paginator.num_pages }}" value="{{ page_obj.number }}"
+        class="input input-bordered w-full bg-white" required>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" id="pagination-page-cancel" class="btn btn-sm btn-ghost">Cancel</button>
+        <button type="submit" class="btn btn-sm bg-blue-600 hover:bg-blue-700 border-0 text-white">Go</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  const modal = document.getElementById('pagination-page-modal');
+  const form = document.getElementById('pagination-page-form');
+  const input = document.getElementById('pagination-page-input');
+  if (!modal || !form || !input) return;
+
+  function closeModal() {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  document.getElementById('pagination-page-cancel')?.addEventListener('click', closeModal);
+  document.getElementById('pagination-page-close')?.addEventListener('click', closeModal);
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeModal();
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!input.checkValidity()) {
+      input.reportValidity();
+      return;
+    }
+    const maxPages = parseInt(modal.dataset.maxPages || input.max || '1', 10);
+    const target = Math.min(Math.max(parseInt(input.value, 10) || 1, 1), maxPages);
+    const url = new URL(window.location.href);
+    url.searchParams.set('page', String(target));
+    window.location.href = url.toString();
+  });
+})();
+</script>

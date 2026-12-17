@@ -8,8 +8,15 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.core.mail import send_mail
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from pathlib import PurePath
 import mimetypes
+import logging
+from smtplib import SMTPException
+
+from requests import RequestException
+
+logger = logging.getLogger(__name__)
 
 from apps.audit.models import UserActivity
 from apps.audit.services import record_user_activity
@@ -339,20 +346,31 @@ def resident_reject(request, pk):
         )
         email_sent = False
         if resident.user and resident.user.email:
-            email_sent = send_mail(
-                subject='BantayPlaka Resident Registration Rejected',
-                message=(
-                    f'Hello {resident.full_name},\n\n'
-                    'Your BantayPlaka resident registration was rejected by an administrator.\n\n'
-                    f'Reason: {reason}\n\n'
-                    'You may correct your registration details and submit a new application from '
-                    'the Resident Registration page.\n\n'
-                    'BantayPlaka Administration'
-                ),
-                from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None) or None,
-                recipient_list=[resident.user.email],
-                fail_silently=True,
-            )
+            reapply_url = request.build_absolute_uri(reverse('resident_register'))
+            try:
+                email_sent = bool(send_mail(
+                    subject='BantayPlaka Resident Registration Rejected',
+                    message=(
+                        f'Hello {resident.full_name},\n\n'
+                        'Your BantayPlaka resident registration was rejected by an administrator.\n\n'
+                        f'Reason: {reason}\n\n'
+                        'You may correct your registration details and submit a new application at:\n'
+                        f'{reapply_url}\n\n'
+                        'BantayPlaka Administration'
+                    ),
+                    from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None) or None,
+                    recipient_list=[resident.user.email],
+                    fail_silently=False,
+                ))
+            except (ImproperlyConfigured, SMTPException, OSError, TimeoutError, RequestException) as error:
+                logger.exception(
+                    'Failed to send resident rejection email for resident %s to %s',
+                    resident.pk,
+                    resident.user.email,
+                )
+                email_error = str(error)
+                if getattr(settings, 'DEBUG', False):
+                    messages.error(request, f'Rejection email error: {email_error}')
         if email_sent:
             messages.success(request, f'{resident.full_name} was rejected and notified by email.')
         else:

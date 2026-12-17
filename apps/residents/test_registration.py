@@ -57,6 +57,19 @@ class ResidentRejectAndReapplyTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ['jane@example.com'])
         self.assertIn('The uploaded ID is unclear.', mail.outbox[0].body)
+        self.assertIn('/resident/register/', mail.outbox[0].body)
+
+    @patch('apps.residents.views.send_mail', side_effect=OSError('SMTP connection refused'))
+    def test_reject_does_not_claim_success_when_email_delivery_fails(self, send_mail):
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse('resident_reject', args=[self.resident.pk]),
+            {'reason': 'The uploaded ID is unclear.'},
+        )
+
+        self.assertRedirects(response, reverse('resident_list'))
+        send_mail.assert_called_once()
+        self.assertFalse(send_mail.call_args.kwargs['fail_silently'])
 
     def test_rejected_resident_email_can_submit_reapplication(self):
         self.resident.is_approved = False

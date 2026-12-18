@@ -325,6 +325,9 @@ def resident_approve(request, pk):
 def resident_reject(request, pk):
     resident = get_object_or_404(Resident.objects.select_related('user'), pk=pk)
     if request.method == 'POST':
+        if resident.is_approved:
+            messages.error(request, 'Approved residents cannot be rejected.')
+            return redirect('resident_list')
         reason = (request.POST.get('reason') or '').strip()
         if not reason:
             messages.error(request, 'A rejection reason is required.')

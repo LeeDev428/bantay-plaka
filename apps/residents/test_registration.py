@@ -71,6 +71,26 @@ class ResidentRejectAndReapplyTests(TestCase):
         send_mail.assert_called_once()
         self.assertFalse(send_mail.call_args.kwargs['fail_silently'])
 
+    def test_approved_resident_cannot_be_rejected_by_post(self):
+        self.resident.is_approved = True
+        self.resident.approved_by = self.admin
+        self.resident.save(update_fields=['is_approved', 'approved_by'])
+        self.resident_user.is_active = True
+        self.resident_user.save(update_fields=['is_active'])
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse('resident_reject', args=[self.resident.pk]),
+            {'reason': 'Should not be allowed.'},
+        )
+
+        self.assertRedirects(response, reverse('resident_list'))
+        self.resident.refresh_from_db()
+        self.resident_user.refresh_from_db()
+        self.assertTrue(self.resident.is_approved)
+        self.assertTrue(self.resident_user.is_active)
+        self.assertEqual(len(mail.outbox), 0)
+
     def test_rejected_resident_email_can_submit_reapplication(self):
         self.resident.is_approved = False
         self.resident.approved_by = self.admin

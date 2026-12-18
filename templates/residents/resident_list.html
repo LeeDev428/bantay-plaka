@@ -681,7 +681,7 @@
       const rejectForm = document.getElementById('resident-info-reject-form');
       if (button.dataset.approved === 'true') {
         approveForm.classList.add('hidden');
-        rejectForm.classList.remove('hidden');
+        rejectForm.classList.add('hidden');
       } else if (button.dataset.status === 'Pending') {
         approveForm.classList.remove('hidden');
         rejectForm.classList.remove('hidden');

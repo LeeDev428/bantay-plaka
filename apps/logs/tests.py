@@ -225,6 +225,36 @@ class VehicleLogListTests(SimpleTestCase):
         self.assertIn({'edit_history__isnull': True}, self.query.filters)
         self.assertContains(response, 'value="not_edited" selected')
 
+    def test_pagination_shows_current_page_and_preserves_filters(self):
+        self.query = self.LogQuery([self.query[0]] * 21)
+        request = self.factory.get(
+            '/logs/?page=2&plate=ABC&entry_type=VISITOR&status=TIME_IN&edited=edited'
+            '&date_from=2026-11-03&date_to=2026-11-04'
+        )
+        request.user = self.user
+
+        with (
+            patch('apps.logs.views.VehicleLog.objects.select_related', return_value=self.query),
+            patch('apps.logs.views.attach_blacklist_metadata'),
+        ):
+            response = log_list(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Showing page 2 of 3')
+        self.assertContains(response, 'class="join-item btn btn-sm btn-active">2</button>')
+        content = response.content.decode()
+        self.assertIn('page=1', content)
+        self.assertIn('page=3', content)
+        for filter_value in (
+            'plate=ABC',
+            'entry_type=VISITOR',
+            'status=TIME_IN',
+            'edited=edited',
+            'date_from=2026-11-03',
+            'date_to=2026-11-04',
+        ):
+            self.assertIn(filter_value, content)
+
     def test_saving_without_changes_does_not_create_edit_history(self):
         user = SimpleNamespace(
             is_authenticated=True,
@@ -316,6 +346,33 @@ class VideoGalleryTests(SimpleTestCase):
         self.assertContains(response, 'media-preview-modal')
         self.assertContains(response, 'Play recording')
         self.assertNotContains(response, reverse('video_archive', args=[1]))
+
+    def test_video_gallery_pagination_shows_current_page_and_preserves_filters(self):
+        for index in range(25):
+            recording = self.recordings_dir / f'vehicle_entry_{index:02}.mp4'
+            recording.write_bytes(b'local-video')
+            recording.with_suffix('.json').write_text(json.dumps({
+                'camera_role': 'ENTRY_CAM',
+                'plates': [],
+            }), encoding='utf-8')
+
+        class RecordingQuery(list):
+            def filter(self, *_args, **_kwargs):
+                return self
+
+        with patch(
+            'apps.logs.views.VideoRecording.objects.all',
+            return_value=RecordingQuery([]),
+        ):
+            response = video_gallery(self._request(
+                reverse('video_gallery') + '?q=vehicle&camera=ENTRY_CAM&page=2'
+            ))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Showing page 2 of 3')
+        self.assertContains(response, 'class="join-item btn btn-sm btn-active">2</button>')
+        self.assertContains(response, '?q=vehicle&camera=ENTRY_CAM&page=1')
+        self.assertContains(response, '?q=vehicle&camera=ENTRY_CAM&page=3')
 
     def test_video_gallery_renders_cloud_recordings(self):
         cloud_recording = SimpleNamespace(
@@ -463,6 +520,35 @@ class VideoGalleryTests(SimpleTestCase):
         self.assertContains(response, reverse('alert_archive', args=[14]))
         self.assertNotContains(response, 'target="_blank"')
         self.assertContains(response, 'badge shrink-0 whitespace-nowrap')
+
+    def test_alert_gallery_pagination_shows_current_page_and_preserves_camera_filter(self):
+        alert = SimpleNamespace(
+            pk=14,
+            snapshot=None,
+            recording=SimpleNamespace(video=SimpleNamespace(url='https://media.example/clip.mp4')),
+            camera_role='ENTRY_CAM',
+            get_camera_role_display=lambda: 'Entry Camera',
+            reason='Vehicle detected but plate could not be recognized',
+            created_at=datetime.datetime(2026, 10, 7, 3, 0, tzinfo=datetime.timezone.utc),
+        )
+        class AlertQuery(list):
+            def filter(self, **_kwargs):
+                return self
+
+        alerts = patch(
+            'apps.logs.views.UnrecognizedPlateAlert.objects.select_related',
+            return_value=SimpleNamespace(all=lambda: AlertQuery([alert] * 37)),
+        )
+        with alerts:
+            response = alert_gallery(self._request(
+                reverse('alert_gallery') + '?camera=ENTRY_CAM&page=2'
+            ))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Showing page 2 of 3')
+        self.assertContains(response, 'class="join-item btn btn-sm btn-active">2</button>')
+        self.assertContains(response, '?camera=ENTRY_CAM&page=1')
+        self.assertContains(response, '?camera=ENTRY_CAM&page=3')
 
     def test_snapshot_gallery_renders_uncropped_in_page_preview(self):
         class SnapshotQuery:

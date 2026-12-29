@@ -31,6 +31,7 @@ class UserActivityViewTests(SimpleTestCase):
             summary='Added visitor Alex',
             target_type='visitor',
             target_id='7',
+            details={'changes': {}},
             created_at=datetime.datetime(2026, 11, 4, 1, 0, tzinfo=datetime.timezone.utc),
             get_action_display=lambda: 'Create',
         )
@@ -65,6 +66,56 @@ class UserActivityViewTests(SimpleTestCase):
         self.assertRegex(
             response.content.decode(),
             r'href="/activity/" class="sidebar-link active"',
+        )
+
+    @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+    def test_activity_pagination_shows_current_page_and_preserves_filters(self):
+        events = [
+            SimpleNamespace(
+                actor_username='guard1',
+                actor_role='Security Guard',
+                action=UserActivity.ACTION_CREATE,
+                summary=f'Added visitor {index}',
+                target_type='visitor',
+                target_id=str(index),
+                details={'changes': {}},
+                created_at=datetime.datetime(2026, 11, 4, 1, 0, tzinfo=datetime.timezone.utc),
+                get_action_display=lambda: 'Create',
+            )
+            for index in range(51)
+        ]
+        request = RequestFactory().get(
+            '/activity/?q=guard1&action=CREATE&date_from=2026-11-04&date_to=2026-11-04&page=2'
+        )
+        request.resolver_match = SimpleNamespace(url_name='user_activity', namespace='')
+        request.user = SimpleNamespace(
+            is_authenticated=True,
+            is_admin=lambda: True,
+            is_guard=lambda: False,
+            is_resident=lambda: False,
+            username='admin',
+            first_name='Admin',
+            role='ADMIN',
+            get_full_name=lambda: 'Admin User',
+            get_role_display=lambda: 'Admin',
+        )
+
+        with patch(
+            'apps.audit.views.UserActivity.objects.select_related',
+            return_value=self.ActivityQuery(events),
+        ):
+            response = activity_list(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Showing page 2 of 3')
+        self.assertContains(response, 'class="join-item btn btn-sm btn-active">2</button>')
+        self.assertContains(
+            response,
+            '?q=guard1&action=CREATE&date_from=2026-11-04&date_to=2026-11-04&page=1',
+        )
+        self.assertContains(
+            response,
+            '?q=guard1&action=CREATE&date_from=2026-11-04&date_to=2026-11-04&page=3',
         )
 
     def test_non_admin_is_redirected_from_activity_page(self):

@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 import queue
 import tempfile
 import threading
@@ -236,8 +237,84 @@ class CameraPlateIngestTests(TestCase):
         self.assertEqual(VehicleLog.objects.filter(plate_number='XYZ 5678').count(), 1)
 
 
+class PlateFormatTests(SimpleTestCase):
+    def test_normalizes_all_supported_plate_layouts(self):
+        from anpr_engine.anpr_engine import clean_plate_text, is_strict_plate
+
+        examples = (
+            ('ABC 1234', 'ABC 1234'),
+            ('ABC 123', 'ABC 123'),
+            ('123 ABC', '123 ABC'),
+            ('A 123 BC', 'A 123 BC'),
+            ('AB 123 C', 'AB 123 C'),
+            ('1 ABC 23', '1 ABC 23'),
+            ('A 1234 C', 'A 1234 C'),
+            ('A 1C 234', 'A 1C 234'),
+            ('A 12C 34', 'A 12C 34'),
+        )
+
+        for raw, expected in examples:
+            with self.subTest(raw=raw):
+                self.assertEqual(clean_plate_text(raw), expected)
+                self.assertTrue(is_strict_plate(expected))
+
+    def test_rejects_plate_layouts_not_in_the_specification(self):
+        from anpr_engine.anpr_engine import clean_plate_text, is_strict_plate
+
+        self.assertIsNone(clean_plate_text('ABCD 1234'))
+        self.assertFalse(is_strict_plate('ABCD 1234'))
+
+    def test_corrects_ocr_confusables_by_expected_character_position(self):
+        from anpr_engine.anpr_engine import clean_plate_text
+
+        self.assertEqual(clean_plate_text('I23 ABC'), '123 ABC')
+        self.assertEqual(clean_plate_text('A I2C 34'), 'A 12C 34')
+
+
 class ANPRClipEventTests(SimpleTestCase):
-    def test_pending_recording_is_recovered_from_disk(self):
+    def test_plate_consensus_requires_two_reads_unless_confidence_is_at_least_point_nine(self):
+        from collections import defaultdict
+
+        from anpr_engine.anpr_engine import ANPREngine
+
+        engine = ANPREngine.__new__(ANPREngine)
+        engine._vote_history = defaultdict(list)
+        engine.vote_window_seconds = 1.4
+        engine.min_vote_count = 2
+        engine.high_conf_single_shot = 0.90
+
+        self.assertFalse(engine._passes_consensus('ABC 1234', 0.75, 0.50, 0.66))
+        self.assertTrue(engine._passes_consensus('ABC 1234', 0.75, 0.50, 0.66))
+        self.assertTrue(engine._passes_consensus('XYZ 5678', 0.90, 0.50, 0.66))
+        self.assertFalse(engine._passes_consensus('DEF 1234', 0.89, 0.50, 0.66))
+
+    def test_interrupted_empty_clips_do_not_create_unrecognized_plate_alerts(self):
+        from anpr_engine.anpr_engine import ClipRecorder
+
+        class WriterStub:
+            def release(self):
+                pass
+
+        def stop_empty_clip(directory, reason):
+            recorder = ClipRecorder.__new__(ClipRecorder)
+            recorder._writer = WriterStub()
+            recorder.camera_role = 'ENTRY_CAM'
+            clip_path = Path(directory) / 'vehicle_test_entry_cam.mp4'
+            recorder._path = clip_path
+            recorder._started_wall = time.time()
+            recorder._started_iso = '2026-12-29T19:00:00'
+            recorder._fps = 20.0
+            recorder._frames = 10
+            recorder.stop([], reason)
+            metadata = json.loads(clip_path.with_suffix('.json').read_text(encoding='utf-8'))
+            return metadata['unrecognized_plate_alert']
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            self.assertTrue(stop_empty_clip(temp_dir, 'vehicle left'))
+            self.assertFalse(stop_empty_clip(temp_dir, 'camera feed lost'))
+            self.assertFalse(stop_empty_clip(temp_dir, 'engine stopped'))
+
+    def test_recovery_queues_only_recent_recordings_with_metadata(self):
         from anpr_engine.anpr_engine import ANPREngine
 
         engine = ANPREngine.__new__(ANPREngine)
@@ -252,10 +329,21 @@ class ANPRClipEventTests(SimpleTestCase):
             engine._recorder = RecorderStub()
             pending = Path(temp_dir) / 'vehicle_pending_entry.mp4'
             pending.write_bytes(b'test-video')
+            pending.with_suffix('.json').write_text('{}', encoding='utf-8')
+
+            stale = Path(temp_dir) / 'vehicle_stale_entry.mp4'
+            stale.write_bytes(b'old-video')
+            stale.with_suffix('.json').write_text('{}', encoding='utf-8')
+            old_timestamp = time.time() - (25 * 60 * 60)
+            os.utime(stale, (old_timestamp, old_timestamp))
+
+            missing_metadata = Path(temp_dir) / 'vehicle_missing_metadata_entry.mp4'
+            missing_metadata.write_bytes(b'incomplete-video')
 
             engine._recover_pending_recordings()
 
             self.assertEqual(engine._recording_upload_queue.get_nowait(), pending)
+            self.assertTrue(engine._recording_upload_queue.empty())
 
     def test_recognized_plate_blocked_by_episode_limit_is_not_an_unreadable_alert(self):
         from anpr_engine.anpr_engine import ANPREngine

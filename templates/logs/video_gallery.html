@@ -97,10 +97,11 @@
     <p class="text-xs text-slate-500">Showing page {{ recordings.number }} of {{ recordings.paginator.num_pages }}</p>
     <div class="join">
       {% if recordings.has_previous %}
-        <a class="join-item btn btn-sm" href="?q={{ q|urlencode }}&camera={{ camera_q|urlencode }}&page={{ recordings.previous_page_number }}">Previous</a>
+        <a class="join-item btn btn-sm" href="?q={{ q|urlencode }}&camera={{ camera_q|urlencode }}&page={{ recordings.previous_page_number }}">Prev</a>
       {% else %}
-        <button class="join-item btn btn-sm btn-disabled">Previous</button>
+        <button class="join-item btn btn-sm btn-disabled">Prev</button>
       {% endif %}
+      <button class="join-item btn btn-sm btn-active">{{ recordings.number }}</button>
       {% if recordings.has_next %}
         <a class="join-item btn btn-sm" href="?q={{ q|urlencode }}&camera={{ camera_q|urlencode }}&page={{ recordings.next_page_number }}">Next</a>
       {% else %}

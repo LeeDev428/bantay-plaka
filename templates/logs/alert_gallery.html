@@ -76,10 +76,11 @@
   <p class="text-xs text-slate-500">Showing page {{ alerts.number }} of {{ alerts.paginator.num_pages }}</p>
   <div class="join">
     {% if alerts.has_previous %}
-    <a class="join-item btn btn-sm" href="?camera={{ camera_q|urlencode }}&page={{ alerts.previous_page_number }}">Previous</a>
+    <a class="join-item btn btn-sm" href="?camera={{ camera_q|urlencode }}&page={{ alerts.previous_page_number }}">Prev</a>
     {% else %}
-    <button class="join-item btn btn-sm btn-disabled">Previous</button>
+    <button class="join-item btn btn-sm btn-disabled">Prev</button>
     {% endif %}
+    <button class="join-item btn btn-sm btn-active">{{ alerts.number }}</button>
     {% if alerts.has_next %}
     <a class="join-item btn btn-sm" href="?camera={{ camera_q|urlencode }}&page={{ alerts.next_page_number }}">Next</a>
     {% else %}

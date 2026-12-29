@@ -145,9 +145,9 @@ RECORD_CLIPS_DEFAULT = _env_bool('ANPR_RECORD_CLIPS', True)
 VEHICLE_MODEL_PATH = (os.getenv('ANPR_VEHICLE_MODEL', '') or '').strip() or 'yolov8n.pt'
 # COCO class IDs: 2=car, 3=motorcycle, 5=bus, 7=truck
 VEHICLE_CLASS_IDS = {2, 3, 5, 7}
-VEHICLE_CONFIDENCE = _env_float('ANPR_VEHICLE_CONFIDENCE', 0.50)
+VEHICLE_CONFIDENCE = _env_float('ANPR_VEHICLE_CONFIDENCE', 0.60)
 # Consecutive vehicle detections required before a clip starts (filters one-frame false positives).
-VEHICLE_MIN_HITS = max(1, _env_int('ANPR_VEHICLE_MIN_HITS', 2))
+VEHICLE_MIN_HITS = max(1, _env_int('ANPR_VEHICLE_MIN_HITS', 3))
 # A vehicle sighting must be this recent to start a clip (covers ML queue latency).
 VEHICLE_START_WINDOW_SECONDS = _env_float('ANPR_VEHICLE_START_WINDOW', 1.5)
 # Vehicle gone this long -> clip stops AND the "vehicle episode" ends.
@@ -182,7 +182,7 @@ FALLBACK_MIN_OCR_CONFIDENCE = _env_float('ANPR_FALLBACK_MIN_OCR_CONFIDENCE', 0.5
 
 VOTE_WINDOW_SECONDS = 1.4
 MIN_VOTE_COUNT = 2
-HIGH_CONF_SINGLE_SHOT = 0.80
+HIGH_CONF_SINGLE_SHOT = 0.90
 DETECTOR_QUICK_ACCEPT_CONFIDENCE = _env_float('ANPR_DETECTOR_QUICK_ACCEPT_CONFIDENCE', 0.66)
 FALLBACK_QUICK_ACCEPT_CONFIDENCE = _env_float('ANPR_FALLBACK_QUICK_ACCEPT_CONFIDENCE', 0.86)
 FALLBACK_EVERY_N_FRAMES = max(1, _env_int('ANPR_FALLBACK_EVERY_N_FRAMES', 6))
@@ -224,6 +224,7 @@ MIN_VALID_FRAME_WIDTH = 160
 MIN_VALID_FRAME_HEIGHT = 120
 RECONNECT_DELAY_START = 0.8
 RECONNECT_DELAY_MAX = 15.0
+RECORDING_RECOVERY_MAX_AGE_SECONDS = 24 * 60 * 60
 # Alternate stream paths can lock accounts and silently change resolution, so opt-in only.
 RTSP_TRY_FALLBACK_PATHS = _env_bool('ANPR_RTSP_FALLBACKS', False)
 
@@ -241,8 +242,15 @@ _DIGIT_LIKE_MAP = {'O': '0', 'Q': '0', 'I': '1', 'L': '1', 'B': '8'}
 _LETTER_LIKE_MAP = {'0': 'O', '1': 'I', '8': 'B'}
 
 _PLATE_PATTERNS = (
-    re.compile(r'^[A-Z]{2,4}\d{3,4}$'),
-    re.compile(r'^\d{3,4}[A-Z]{2,4}$'),
+    (re.compile(r'[A-Z]{3}\d{4}'), 'LLLNNNN', (3, 4)),
+    (re.compile(r'[A-Z]{3}\d{3}'), 'LLLNNN', (3, 3)),
+    (re.compile(r'\d{3}[A-Z]{3}'), 'NNNLLL', (3, 3)),
+    (re.compile(r'[A-Z]\d{3}[A-Z]{2}'), 'LNNNLL', (1, 3, 2)),
+    (re.compile(r'[A-Z]{2}\d{3}[A-Z]'), 'LLNNNL', (2, 3, 1)),
+    (re.compile(r'\d[A-Z]{3}\d{2}'), 'NLLLNN', (1, 3, 2)),
+    (re.compile(r'[A-Z]\d{4}[A-Z]'), 'LNNNNL', (1, 4, 1)),
+    (re.compile(r'[A-Z]\d[A-Z]\d{3}'), 'LNLNNN', (1, 2, 3)),
+    (re.compile(r'[A-Z]\d{2}[A-Z]\d{2}'), 'LNNLNN', (1, 3, 2)),
 )
 
 ALLOWED_PLATE_FORMAT = (os.getenv('ANPR_ALLOWED_PLATE_FORMAT', 'PH_STRICT') or 'PH_STRICT').strip().upper()
@@ -394,86 +402,67 @@ def detect_plate_like_rectangles(frame: np.ndarray) -> list[tuple[int, int, int,
 
 def clean_plate_text(raw_text: str) -> str | None:
     """
-    Normalize raw OCR output into a Philippine license plate format.
-    Format: ABC 1234 (3 letters + space + 4 digits)
-            AB 1234  (motorcycle: 2 letters + space + 4 digits)
-    Returns None if the text looks like garbage.
+    Normalize OCR output to one of the supported Philippine plate layouts.
     """
     compact = ''.join(c for c in str(raw_text).upper() if c.isalnum())
-    if len(compact) < 5:
+    if len(compact) < 6:
         return None
 
     def format_compact(value: str) -> str | None:
-        if _PLATE_PATTERNS[0].fullmatch(value):
-            split_at = next((i for i, ch in enumerate(value) if ch.isdigit()), len(value))
-            return f"{value[:split_at]} {value[split_at:]}"
-        if _PLATE_PATTERNS[1].fullmatch(value):
-            split_at = next((i for i, ch in enumerate(value) if ch.isalpha()), len(value))
-            return f"{value[:split_at]} {value[split_at:]}"
+        for pattern, _layout, group_sizes in _PLATE_PATTERNS:
+            if pattern.fullmatch(value):
+                groups = []
+                offset = 0
+                for size in group_sizes:
+                    groups.append(value[offset:offset + size])
+                    offset += size
+                return ' '.join(groups)
         return None
 
     direct = format_compact(compact)
     if direct:
         return direct
 
-    slices: list[str] = []
-    n = len(compact)
-    for size in range(8, 4, -1):
-        if size > n:
-            continue
-        for start in range(0, n - size + 1):
-            slices.append(compact[start:start + size])
-
     best_value: str | None = None
     best_score: tuple[int, int] | None = None
 
-    def try_orientation(value: str, left_is_letters: bool):
+    def try_layout(value: str, layout: str):
         nonlocal best_value, best_score
-        length = len(value)
-        left_range = range(2, 5) if left_is_letters else range(3, 5)
-        for left_len in left_range:
-            right_len = length - left_len
-            if left_is_letters and not (3 <= right_len <= 4):
-                continue
-            if (not left_is_letters) and not (2 <= right_len <= 4):
-                continue
+        normalized = []
+        substitutions = 0
 
-            left = value[:left_len]
-            right = value[left_len:]
-
-            if left_is_letters:
-                fixed_left = ''.join(_LETTER_LIKE_MAP.get(c, c) for c in left)
-                fixed_right = ''.join(_DIGIT_LIKE_MAP.get(c, c) for c in right)
-                valid = fixed_left.isalpha() and fixed_right.isdigit()
-                candidate_compact = fixed_left + fixed_right
+        for char, expected in zip(value, layout):
+            if expected == 'L':
+                corrected = _LETTER_LIKE_MAP.get(char, char)
+                if not corrected.isalpha():
+                    return
             else:
-                fixed_left = ''.join(_DIGIT_LIKE_MAP.get(c, c) for c in left)
-                fixed_right = ''.join(_LETTER_LIKE_MAP.get(c, c) for c in right)
-                valid = fixed_left.isdigit() and fixed_right.isalpha()
-                candidate_compact = fixed_left + fixed_right
+                corrected = _DIGIT_LIKE_MAP.get(char, char)
+                if not corrected.isdigit():
+                    return
+            normalized.append(corrected)
+            substitutions += corrected != char
 
-            if not valid:
-                continue
+        candidate = ''.join(normalized)
+        formatted = format_compact(candidate)
+        if not formatted:
+            return
+        score = (substitutions, -len(candidate))
+        if best_score is None or score < best_score:
+            best_score = score
+            best_value = formatted
 
-            formatted = format_compact(candidate_compact)
-            if not formatted:
-                continue
-
-            substitutions = sum(1 for a, b in zip(left + right, candidate_compact) if a != b)
-            score = (substitutions, -len(candidate_compact))
-            if best_score is None or score < best_score:
-                best_score = score
-                best_value = formatted
-
-    for value in slices:
-        try_orientation(value, left_is_letters=True)
-        try_orientation(value, left_is_letters=False)
+    for _pattern, layout, _group_sizes in _PLATE_PATTERNS:
+        if len(layout) == len(compact):
+            try_layout(compact, layout)
 
     return best_value
 
 
 def is_strict_plate(plate: str) -> bool:
-    return bool(re.fullmatch(r'(?:[A-Z]{2,4} \d{3,4}|\d{3,4} [A-Z]{2,4})', plate))
+    compact = ''.join(c for c in str(plate).upper() if c.isalnum())
+    formatted = clean_plate_text(compact)
+    return formatted == plate
 
 
 def is_demo_strict_plate(plate: str) -> bool:
@@ -970,7 +959,7 @@ class ClipRecorder:
             'frames_written': self._frames,
             'stop_reason': reason,
             'plates': events,
-            'unrecognized_plate_alert': not bool(events),
+            'unrecognized_plate_alert': reason == 'vehicle left' and not bool(events),
         }
         try:
             if path:
@@ -1038,7 +1027,7 @@ class ANPREngine:
             self.fallback_min_ocr_confidence = min(FALLBACK_MIN_OCR_CONFIDENCE, DEMO_FALLBACK_MIN_OCR_CONFIDENCE)
             self.vote_window_seconds = min(VOTE_WINDOW_SECONDS, DEMO_VOTE_WINDOW_SECONDS)
             self.min_vote_count = max(1, DEMO_MIN_VOTE_COUNT)
-            self.high_conf_single_shot = min(HIGH_CONF_SINGLE_SHOT, DEMO_HIGH_CONF_SINGLE_SHOT)
+            self.high_conf_single_shot = max(HIGH_CONF_SINGLE_SHOT, DEMO_HIGH_CONF_SINGLE_SHOT)
             self.detector_quick_accept_confidence = min(
                 DETECTOR_QUICK_ACCEPT_CONFIDENCE, DEMO_DETECTOR_QUICK_ACCEPT_CONFIDENCE)
             self.fallback_quick_accept_confidence = min(
@@ -1143,9 +1132,11 @@ class ANPREngine:
         self.ocr = easyocr.Reader(['en'], gpu=use_gpu)
         log.info("EasyOCR ready.")
         log.info(
-            "Thresholds: detector=%.2f ocr=%.2f fallback_ocr=%.2f vote=%.2f | gate=%s record=%s grace=%.1fs cooldown=%.1fs",
+            "Thresholds: detector=%.2f ocr=%.2f fallback_ocr=%.2f vote=%.2f | "
+            "gate=%s vehicle_conf=%.2f vehicle_hits=%d record=%s grace=%.1fs cooldown=%.1fs",
             DETECTION_CONFIDENCE, self.min_ocr_confidence, self.fallback_min_ocr_confidence,
-            self.detector_vote_confidence, bool(self.vehicle_detector), self.record_enabled,
+            self.detector_vote_confidence, bool(self.vehicle_detector), VEHICLE_CONFIDENCE,
+            self.vehicle_min_hits, self.record_enabled,
             self.grace_seconds, self.cooldown_seconds,
         )
         if self.demo_mode:
@@ -1239,7 +1230,7 @@ class ANPREngine:
         return avg_conf >= min_conf
 
     def _passes_consensus(self, plate: str, confidence: float, min_conf: float, quick_accept_conf: float) -> bool:
-        if confidence >= quick_accept_conf:
+        if confidence >= max(quick_accept_conf, self.high_conf_single_shot):
             return True
         return self._has_vote_consensus(plate, confidence, min_conf)
 
@@ -1757,23 +1748,55 @@ class ANPREngine:
                 self._recording_upload_queue.task_done()
 
     def _recover_pending_recordings(self):
-        """Requeue local MP4 clips that were not uploaded before a queue or process failure."""
+        """Requeue recent, complete clips left pending by a queue or process failure."""
         try:
             candidates = sorted(self._recorder.output_dir.glob('vehicle_*.mp4'))
         except Exception as exc:
             log.warning("Could not scan pending recordings: %s", exc)
             return
 
+        now = time.time()
+        skipped_stale = 0
+        skipped_without_metadata = 0
         for path in candidates:
             if getattr(self._recorder, 'active', False) and path == getattr(self._recorder, '_path', None):
                 continue
             uploaded_marker = path.with_suffix('.uploaded')
             if uploaded_marker.exists():
                 continue
+
+            try:
+                if now - path.stat().st_mtime > RECORDING_RECOVERY_MAX_AGE_SECONDS:
+                    skipped_stale += 1
+                    continue
+            except OSError as exc:
+                log.warning("Could not inspect pending recording %s: %s", path, exc)
+                continue
+
+            metadata_path = path.with_suffix('.json')
+            try:
+                metadata = json.loads(metadata_path.read_text(encoding='utf-8'))
+                if not isinstance(metadata, dict):
+                    raise ValueError("metadata must be a JSON object")
+            except (OSError, json.JSONDecodeError, ValueError):
+                skipped_without_metadata += 1
+                continue
+
             try:
                 self._recording_upload_queue.put_nowait(path)
             except queue.Full:
-                return
+                break
+
+        if skipped_stale:
+            log.info(
+                "Left %d recording(s) older than 24 hours for manual handling.",
+                skipped_stale,
+            )
+        if skipped_without_metadata:
+            log.warning(
+                "Skipped %d recent recording(s) with missing or invalid metadata.",
+                skipped_without_metadata,
+            )
 
     def _upload_recording(self, path: Path):
         metadata_path = path.with_suffix('.json')

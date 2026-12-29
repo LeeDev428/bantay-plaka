@@ -241,19 +241,11 @@ class VehicleLogListTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Showing page 2 of 3')
-        self.assertContains(response, 'class="join-item btn btn-sm btn-active">2</button>')
-        content = response.content.decode()
-        self.assertIn('page=1', content)
-        self.assertIn('page=3', content)
-        for filter_value in (
-            'plate=ABC',
-            'entry_type=VISITOR',
-            'status=TIME_IN',
-            'edited=edited',
-            'date_from=2026-11-03',
-            'date_to=2026-11-04',
-        ):
-            self.assertIn(filter_value, content)
+        self.assertContains(response, 'data-open-page-number')
+        self.assertContains(response, 'id="pagination-page-modal"')
+        self.assertContains(response, 'max="3" value="2"')
+        self.assertContains(response, 'window.location.href')
+        self.assertContains(response, "url.searchParams.set('page'")
 
     def test_saving_without_changes_does_not_create_edit_history(self):
         user = SimpleNamespace(
@@ -370,9 +362,9 @@ class VideoGalleryTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Showing page 2 of 3')
-        self.assertContains(response, 'class="join-item btn btn-sm btn-active">2</button>')
-        self.assertContains(response, '?q=vehicle&camera=ENTRY_CAM&page=1')
-        self.assertContains(response, '?q=vehicle&camera=ENTRY_CAM&page=3')
+        self.assertContains(response, 'data-open-page-number')
+        self.assertContains(response, 'id="pagination-page-modal"')
+        self.assertContains(response, 'max="3" value="2"')
 
     def test_video_gallery_renders_cloud_recordings(self):
         cloud_recording = SimpleNamespace(
@@ -546,9 +538,9 @@ class VideoGalleryTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Showing page 2 of 3')
-        self.assertContains(response, 'class="join-item btn btn-sm btn-active">2</button>')
-        self.assertContains(response, '?camera=ENTRY_CAM&page=1')
-        self.assertContains(response, '?camera=ENTRY_CAM&page=3')
+        self.assertContains(response, 'data-open-page-number')
+        self.assertContains(response, 'id="pagination-page-modal"')
+        self.assertContains(response, 'max="3" value="2"')
 
     def test_snapshot_gallery_renders_uncropped_in_page_preview(self):
         class SnapshotQuery:
@@ -581,11 +573,17 @@ class VideoGalleryTests(SimpleTestCase):
         )
         with patch(
             'apps.logs.views.VehicleLog.objects.select_related',
-            return_value=SnapshotQuery([log]),
+            return_value=SnapshotQuery([log] * 37),
         ):
-            response = snapshot_gallery(self._request(reverse('snapshot_gallery')))
+            response = snapshot_gallery(self._request(
+                reverse('snapshot_gallery') + '?page=2'
+            ))
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Showing page 2 of 3')
+        self.assertContains(response, 'data-open-page-number')
+        self.assertContains(response, 'id="pagination-page-modal"')
+        self.assertContains(response, 'max="3" value="2"')
         self.assertContains(response, 'https://media.example/plate.jpg')
         self.assertContains(response, 'data-media-preview')
         self.assertContains(response, 'object-contain')

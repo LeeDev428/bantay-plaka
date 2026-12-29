@@ -218,24 +218,7 @@
     </table>
   </div>
   {% if logs.has_other_pages %}
-  <div class="mt-4 px-1 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-slate-100">
-    <p class="text-xs text-slate-500">Showing page {{ logs.number }} of {{ logs.paginator.num_pages }}</p>
-    <div class="join">
-      {% if logs.has_previous %}
-        <a href="?page={{ logs.previous_page_number }}&q={{ q|urlencode }}&plate={{ plate_q|urlencode }}&entry_type={{ entry_type_q|urlencode }}&status={{ status_q|urlencode }}&edited={{ edited_q|urlencode }}&date_from={{ date_from_q|urlencode }}&date_to={{ date_to_q|urlencode }}"
-          class="join-item btn btn-sm">Prev</a>
-      {% else %}
-        <button class="join-item btn btn-sm btn-disabled">Prev</button>
-      {% endif %}
-      <button class="join-item btn btn-sm btn-active">{{ logs.number }}</button>
-      {% if logs.has_next %}
-        <a href="?page={{ logs.next_page_number }}&q={{ q|urlencode }}&plate={{ plate_q|urlencode }}&entry_type={{ entry_type_q|urlencode }}&status={{ status_q|urlencode }}&edited={{ edited_q|urlencode }}&date_from={{ date_from_q|urlencode }}&date_to={{ date_to_q|urlencode }}"
-          class="join-item btn btn-sm">Next</a>
-      {% else %}
-        <button class="join-item btn btn-sm btn-disabled">Next</button>
-      {% endif %}
-    </div>
-  </div>
+    {% include 'partials/pagination.html' with page_obj=logs %}
   {% endif %}
 </div>
 

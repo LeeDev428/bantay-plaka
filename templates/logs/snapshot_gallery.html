@@ -85,22 +85,7 @@
 {% endif %}
 
 {% if snapshots.paginator.num_pages > 1 %}
-  <div class="mt-4 px-1 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-    <p class="text-xs text-slate-500">Showing page {{ snapshots.number }} of {{ snapshots.paginator.num_pages }}</p>
-    <div class="join">
-      {% if snapshots.has_previous %}
-        <a class="join-item btn btn-sm" href="?q={{ q|urlencode }}&camera={{ camera_q|urlencode }}&status={{ status_q|urlencode }}&date_from={{ date_from_q|urlencode }}&date_to={{ date_to_q|urlencode }}&page={{ snapshots.previous_page_number }}">Prev</a>
-      {% else %}
-        <button class="join-item btn btn-sm btn-disabled">Prev</button>
-      {% endif %}
-      <button class="join-item btn btn-sm btn-active">{{ snapshots.number }}</button>
-      {% if snapshots.has_next %}
-        <a class="join-item btn btn-sm" href="?q={{ q|urlencode }}&camera={{ camera_q|urlencode }}&status={{ status_q|urlencode }}&date_from={{ date_from_q|urlencode }}&date_to={{ date_to_q|urlencode }}&page={{ snapshots.next_page_number }}">Next</a>
-      {% else %}
-        <button class="join-item btn btn-sm btn-disabled">Next</button>
-      {% endif %}
-    </div>
-  </div>
+  {% include 'partials/pagination.html' with page_obj=snapshots %}
 {% endif %}
 {% include 'logs/partials/media_preview_modal.html' %}
 {% endblock %}

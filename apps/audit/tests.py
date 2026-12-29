@@ -108,15 +108,9 @@ class UserActivityViewTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Showing page 2 of 3')
-        self.assertContains(response, 'class="join-item btn btn-sm btn-active">2</button>')
-        self.assertContains(
-            response,
-            '?q=guard1&action=CREATE&date_from=2026-11-04&date_to=2026-11-04&page=1',
-        )
-        self.assertContains(
-            response,
-            '?q=guard1&action=CREATE&date_from=2026-11-04&date_to=2026-11-04&page=3',
-        )
+        self.assertContains(response, 'data-open-page-number')
+        self.assertContains(response, 'id="pagination-page-modal"')
+        self.assertContains(response, 'max="3" value="2"')
 
     def test_non_admin_is_redirected_from_activity_page(self):
         request = RequestFactory().get('/activity/')

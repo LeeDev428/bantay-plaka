@@ -93,22 +93,7 @@
 {% endif %}
 
 {% if recordings.paginator.num_pages > 1 %}
-  <div class="mt-4 px-1 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-    <p class="text-xs text-slate-500">Showing page {{ recordings.number }} of {{ recordings.paginator.num_pages }}</p>
-    <div class="join">
-      {% if recordings.has_previous %}
-        <a class="join-item btn btn-sm" href="?q={{ q|urlencode }}&camera={{ camera_q|urlencode }}&page={{ recordings.previous_page_number }}">Prev</a>
-      {% else %}
-        <button class="join-item btn btn-sm btn-disabled">Prev</button>
-      {% endif %}
-      <button class="join-item btn btn-sm btn-active">{{ recordings.number }}</button>
-      {% if recordings.has_next %}
-        <a class="join-item btn btn-sm" href="?q={{ q|urlencode }}&camera={{ camera_q|urlencode }}&page={{ recordings.next_page_number }}">Next</a>
-      {% else %}
-        <button class="join-item btn btn-sm btn-disabled">Next</button>
-      {% endif %}
-    </div>
-  </div>
+  {% include 'partials/pagination.html' with page_obj=recordings %}
 {% endif %}
 {% include 'logs/partials/media_preview_modal.html' %}
 <script>

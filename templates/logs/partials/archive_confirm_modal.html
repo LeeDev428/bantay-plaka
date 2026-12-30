@@ -1,0 +1,69 @@
+<div id="archive-confirm-modal" class="fixed inset-0 z-[110] hidden items-center justify-center bg-slate-900/60 p-4"
+     role="dialog" aria-modal="true" aria-labelledby="archive-confirm-title"
+     aria-describedby="archive-confirm-message" tabindex="-1">
+  <div class="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-2xl">
+    <div class="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+      <i class="fa fa-box-archive"></i>
+    </div>
+    <h2 id="archive-confirm-title" class="mb-1 text-base font-semibold text-slate-800">Archive this record?</h2>
+    <p id="archive-confirm-message" class="mb-6 text-sm text-slate-500"></p>
+    <div class="flex justify-end gap-2">
+      <button type="button" id="archive-confirm-cancel" class="btn btn-sm btn-ghost">Cancel</button>
+      <button type="button" id="archive-confirm-submit" class="btn btn-sm border-0 bg-amber-100 text-amber-800 hover:bg-amber-200">
+        <i class="fa fa-box-archive mr-1"></i> Archive
+      </button>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const modal = document.getElementById('archive-confirm-modal');
+  if (!modal || modal.dataset.initialized === 'true') return;
+  modal.dataset.initialized = 'true';
+
+  const message = document.getElementById('archive-confirm-message');
+  const cancelButton = document.getElementById('archive-confirm-cancel');
+  let pendingForm = null;
+  let previousFocus = null;
+
+  function closeModal() {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    pendingForm = null;
+    if (previousFocus) previousFocus.focus();
+  }
+
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!form.matches('[data-archive-confirm]')) return;
+    if (form.dataset.archiveConfirmed === 'true') {
+      delete form.dataset.archiveConfirmed;
+      return;
+    }
+
+    event.preventDefault();
+    pendingForm = form;
+    previousFocus = document.activeElement;
+    message.textContent = form.dataset.confirmMessage || 'Are you sure you want to archive this record?';
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    cancelButton.focus();
+  });
+
+  cancelButton.addEventListener('click', closeModal);
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+  });
+
+  document.getElementById('archive-confirm-submit').addEventListener('click', () => {
+    if (!pendingForm) return;
+    const form = pendingForm;
+    form.dataset.archiveConfirmed = 'true';
+    closeModal();
+    form.requestSubmit();
+  });
+})();
+</script>

@@ -53,7 +53,7 @@
         <i class="fa fa-video"></i> Review recorded video
       </button>
       <form method="post" action="{% url 'alert_archive' alert.pk %}"
-            onsubmit="return confirm('Archive this alert?');">
+            data-archive-confirm data-confirm-message="Archive this alert?">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <button type="submit" class="btn btn-xs bg-amber-100 hover:bg-amber-200 border-0 text-amber-800">
@@ -75,4 +75,5 @@
   {% include 'partials/pagination.html' with page_obj=alerts %}
 {% endif %}
 {% include 'logs/partials/media_preview_modal.html' %}
+{% include 'logs/partials/archive_confirm_modal.html' %}
 {% endblock %}

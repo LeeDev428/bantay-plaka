@@ -145,9 +145,9 @@ RECORD_CLIPS_DEFAULT = _env_bool('ANPR_RECORD_CLIPS', True)
 VEHICLE_MODEL_PATH = (os.getenv('ANPR_VEHICLE_MODEL', '') or '').strip() or 'yolov8n.pt'
 # COCO class IDs: 2=car, 3=motorcycle, 5=bus, 7=truck
 VEHICLE_CLASS_IDS = {2, 3, 5, 7}
-VEHICLE_CONFIDENCE = _env_float('ANPR_VEHICLE_CONFIDENCE', 0.60)
+VEHICLE_CONFIDENCE = _env_float('ANPR_VEHICLE_CONFIDENCE', 0.50)
 # Consecutive vehicle detections required before a clip starts (filters one-frame false positives).
-VEHICLE_MIN_HITS = max(1, _env_int('ANPR_VEHICLE_MIN_HITS', 3))
+VEHICLE_MIN_HITS = max(1, _env_int('ANPR_VEHICLE_MIN_HITS', 2))
 # A vehicle sighting must be this recent to start a clip (covers ML queue latency).
 VEHICLE_START_WINDOW_SECONDS = _env_float('ANPR_VEHICLE_START_WINDOW', 1.5)
 # Vehicle gone this long -> clip stops AND the "vehicle episode" ends.
@@ -182,7 +182,7 @@ FALLBACK_MIN_OCR_CONFIDENCE = _env_float('ANPR_FALLBACK_MIN_OCR_CONFIDENCE', 0.5
 
 VOTE_WINDOW_SECONDS = 1.4
 MIN_VOTE_COUNT = 2
-HIGH_CONF_SINGLE_SHOT = 0.90
+HIGH_CONF_SINGLE_SHOT = 0.80
 DETECTOR_QUICK_ACCEPT_CONFIDENCE = _env_float('ANPR_DETECTOR_QUICK_ACCEPT_CONFIDENCE', 0.66)
 FALLBACK_QUICK_ACCEPT_CONFIDENCE = _env_float('ANPR_FALLBACK_QUICK_ACCEPT_CONFIDENCE', 0.86)
 FALLBACK_EVERY_N_FRAMES = max(1, _env_int('ANPR_FALLBACK_EVERY_N_FRAMES', 6))
@@ -1027,7 +1027,7 @@ class ANPREngine:
             self.fallback_min_ocr_confidence = min(FALLBACK_MIN_OCR_CONFIDENCE, DEMO_FALLBACK_MIN_OCR_CONFIDENCE)
             self.vote_window_seconds = min(VOTE_WINDOW_SECONDS, DEMO_VOTE_WINDOW_SECONDS)
             self.min_vote_count = max(1, DEMO_MIN_VOTE_COUNT)
-            self.high_conf_single_shot = max(HIGH_CONF_SINGLE_SHOT, DEMO_HIGH_CONF_SINGLE_SHOT)
+            self.high_conf_single_shot = min(HIGH_CONF_SINGLE_SHOT, DEMO_HIGH_CONF_SINGLE_SHOT)
             self.detector_quick_accept_confidence = min(
                 DETECTOR_QUICK_ACCEPT_CONFIDENCE, DEMO_DETECTOR_QUICK_ACCEPT_CONFIDENCE)
             self.fallback_quick_accept_confidence = min(
@@ -1230,7 +1230,7 @@ class ANPREngine:
         return avg_conf >= min_conf
 
     def _passes_consensus(self, plate: str, confidence: float, min_conf: float, quick_accept_conf: float) -> bool:
-        if confidence >= max(quick_accept_conf, self.high_conf_single_shot):
+        if confidence >= quick_accept_conf:
             return True
         return self._has_vote_consensus(plate, confidence, min_conf)
 

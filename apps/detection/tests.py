@@ -272,7 +272,7 @@ class PlateFormatTests(SimpleTestCase):
 
 
 class ANPRClipEventTests(SimpleTestCase):
-    def test_plate_consensus_requires_two_reads_unless_confidence_is_at_least_point_nine(self):
+    def test_quick_accept_threshold_allows_one_read_below_high_confidence_threshold(self):
         from collections import defaultdict
 
         from anpr_engine.anpr_engine import ANPREngine
@@ -281,12 +281,12 @@ class ANPRClipEventTests(SimpleTestCase):
         engine._vote_history = defaultdict(list)
         engine.vote_window_seconds = 1.4
         engine.min_vote_count = 2
-        engine.high_conf_single_shot = 0.90
+        engine.high_conf_single_shot = 0.80
 
-        self.assertFalse(engine._passes_consensus('ABC 1234', 0.75, 0.50, 0.66))
         self.assertTrue(engine._passes_consensus('ABC 1234', 0.75, 0.50, 0.66))
-        self.assertTrue(engine._passes_consensus('XYZ 5678', 0.90, 0.50, 0.66))
-        self.assertFalse(engine._passes_consensus('DEF 1234', 0.89, 0.50, 0.66))
+        self.assertFalse(engine._passes_consensus('XYZ 5678', 0.60, 0.50, 0.66))
+        self.assertTrue(engine._passes_consensus('XYZ 5678', 0.60, 0.50, 0.66))
+        self.assertTrue(engine._passes_consensus('DEF 1234', 0.80, 0.90, 0.90))
 
     def test_interrupted_empty_clips_do_not_create_unrecognized_plate_alerts(self):
         from anpr_engine.anpr_engine import ClipRecorder

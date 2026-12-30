@@ -69,7 +69,7 @@
           <i class="fa fa-magnifying-glass-plus text-[10px]"></i> View Full Image
         </button>
         <form method="post" action="{% url 'snapshot_archive' log.pk %}" class="mt-2"
-              onsubmit="return confirm('Archive this snapshot and its associated gate log?');">
+              data-archive-confirm data-confirm-message="Archive this snapshot and its associated gate log?">
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ request.get_full_path }}">
           <button type="submit" class="btn btn-xs bg-amber-100 hover:bg-amber-200 border-0 text-amber-800">
@@ -88,4 +88,5 @@
   {% include 'partials/pagination.html' with page_obj=snapshots %}
 {% endif %}
 {% include 'logs/partials/media_preview_modal.html' %}
+{% include 'logs/partials/archive_confirm_modal.html' %}
 {% endblock %}

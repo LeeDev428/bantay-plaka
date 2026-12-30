@@ -73,7 +73,7 @@
         </a>
         {% if recording.is_cloud %}
         <form method="post" action="{% url 'video_archive' recording.id %}" class="mt-2"
-              onsubmit="return confirm('Archive this recorded video?');">
+              data-archive-confirm data-confirm-message="Archive this recorded video?">
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ request.get_full_path }}">
           <button type="submit" class="btn btn-xs bg-amber-100 hover:bg-amber-200 border-0 text-amber-800">
@@ -96,6 +96,7 @@
   {% include 'partials/pagination.html' with page_obj=recordings %}
 {% endif %}
 {% include 'logs/partials/media_preview_modal.html' %}
+{% include 'logs/partials/archive_confirm_modal.html' %}
 <script>
 (() => {
   const thumbnails = document.querySelectorAll('[data-recording-thumbnail]');

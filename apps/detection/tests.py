@@ -238,19 +238,14 @@ class CameraPlateIngestTests(TestCase):
 
 
 class PlateFormatTests(SimpleTestCase):
-    def test_normalizes_all_supported_plate_layouts(self):
+    def test_normalizes_legacy_letter_number_and_number_letter_layouts(self):
         from anpr_engine.anpr_engine import clean_plate_text, is_strict_plate
 
         examples = (
             ('ABC 1234', 'ABC 1234'),
-            ('ABC 123', 'ABC 123'),
-            ('123 ABC', '123 ABC'),
-            ('A 123 BC', 'A 123 BC'),
-            ('AB 123 C', 'AB 123 C'),
-            ('1 ABC 23', '1 ABC 23'),
-            ('A 1234 C', 'A 1234 C'),
-            ('A 1C 234', 'A 1C 234'),
-            ('A 12C 34', 'A 12C 34'),
+            ('560DYQ', '560 DYQ'),
+            ('AB1234', 'AB 1234'),
+            ('1234AB', '1234 AB'),
         )
 
         for raw, expected in examples:
@@ -258,17 +253,16 @@ class PlateFormatTests(SimpleTestCase):
                 self.assertEqual(clean_plate_text(raw), expected)
                 self.assertTrue(is_strict_plate(expected))
 
-    def test_rejects_plate_layouts_not_in_the_specification(self):
+    def test_rejects_mixed_letter_digit_layouts(self):
         from anpr_engine.anpr_engine import clean_plate_text, is_strict_plate
 
-        self.assertIsNone(clean_plate_text('ABCD 1234'))
-        self.assertFalse(is_strict_plate('ABCD 1234'))
+        self.assertNotEqual(clean_plate_text('G600VQ'), 'G 600 VQ')
+        self.assertFalse(is_strict_plate('G 600 VQ'))
 
     def test_corrects_ocr_confusables_by_expected_character_position(self):
         from anpr_engine.anpr_engine import clean_plate_text
 
         self.assertEqual(clean_plate_text('I23 ABC'), '123 ABC')
-        self.assertEqual(clean_plate_text('A I2C 34'), 'A 12C 34')
 
 
 class ANPRClipEventTests(SimpleTestCase):

@@ -242,15 +242,8 @@ _DIGIT_LIKE_MAP = {'O': '0', 'Q': '0', 'I': '1', 'L': '1', 'B': '8'}
 _LETTER_LIKE_MAP = {'0': 'O', '1': 'I', '8': 'B'}
 
 _PLATE_PATTERNS = (
-    (re.compile(r'[A-Z]{3}\d{4}'), 'LLLNNNN', (3, 4)),
-    (re.compile(r'[A-Z]{3}\d{3}'), 'LLLNNN', (3, 3)),
-    (re.compile(r'\d{3}[A-Z]{3}'), 'NNNLLL', (3, 3)),
-    (re.compile(r'[A-Z]\d{3}[A-Z]{2}'), 'LNNNLL', (1, 3, 2)),
-    (re.compile(r'[A-Z]{2}\d{3}[A-Z]'), 'LLNNNL', (2, 3, 1)),
-    (re.compile(r'\d[A-Z]{3}\d{2}'), 'NLLLNN', (1, 3, 2)),
-    (re.compile(r'[A-Z]\d{4}[A-Z]'), 'LNNNNL', (1, 4, 1)),
-    (re.compile(r'[A-Z]\d[A-Z]\d{3}'), 'LNLNNN', (1, 2, 3)),
-    (re.compile(r'[A-Z]\d{2}[A-Z]\d{2}'), 'LNNLNN', (1, 3, 2)),
+    re.compile(r'^[A-Z]{2,4}\d{3,4}$'),
+    re.compile(r'^\d{3,4}[A-Z]{2,4}$'),
 )
 
 ALLOWED_PLATE_FORMAT = (os.getenv('ANPR_ALLOWED_PLATE_FORMAT', 'PH_STRICT') or 'PH_STRICT').strip().upper()
@@ -402,67 +395,80 @@ def detect_plate_like_rectangles(frame: np.ndarray) -> list[tuple[int, int, int,
 
 def clean_plate_text(raw_text: str) -> str | None:
     """
-    Normalize OCR output to one of the supported Philippine plate layouts.
+    Normalize OCR output to a letter-number or number-letter plate format.
+    Returns None if the text looks like garbage.
     """
     compact = ''.join(c for c in str(raw_text).upper() if c.isalnum())
-    if len(compact) < 6:
+    if len(compact) < 5:
         return None
 
     def format_compact(value: str) -> str | None:
-        for pattern, _layout, group_sizes in _PLATE_PATTERNS:
-            if pattern.fullmatch(value):
-                groups = []
-                offset = 0
-                for size in group_sizes:
-                    groups.append(value[offset:offset + size])
-                    offset += size
-                return ' '.join(groups)
+        if _PLATE_PATTERNS[0].fullmatch(value):
+            split_at = next((i for i, char in enumerate(value) if char.isdigit()), len(value))
+            return f'{value[:split_at]} {value[split_at:]}'
+        if _PLATE_PATTERNS[1].fullmatch(value):
+            split_at = next((i for i, char in enumerate(value) if char.isalpha()), len(value))
+            return f'{value[:split_at]} {value[split_at:]}'
         return None
 
     direct = format_compact(compact)
     if direct:
         return direct
 
+    slices: list[str] = []
+    for size in range(8, 4, -1):
+        if size > len(compact):
+            continue
+        for start in range(0, len(compact) - size + 1):
+            slices.append(compact[start:start + size])
+
     best_value: str | None = None
     best_score: tuple[int, int] | None = None
 
-    def try_layout(value: str, layout: str):
+    def try_orientation(value: str, left_is_letters: bool):
         nonlocal best_value, best_score
-        normalized = []
-        substitutions = 0
+        left_range = range(2, 5) if left_is_letters else range(3, 5)
+        for left_len in left_range:
+            right_len = len(value) - left_len
+            if left_is_letters and not (3 <= right_len <= 4):
+                continue
+            if not left_is_letters and not (2 <= right_len <= 4):
+                continue
 
-        for char, expected in zip(value, layout):
-            if expected == 'L':
-                corrected = _LETTER_LIKE_MAP.get(char, char)
-                if not corrected.isalpha():
-                    return
+            left = value[:left_len]
+            right = value[left_len:]
+            if left_is_letters:
+                fixed_left = ''.join(_LETTER_LIKE_MAP.get(char, char) for char in left)
+                fixed_right = ''.join(_DIGIT_LIKE_MAP.get(char, char) for char in right)
+                valid = fixed_left.isalpha() and fixed_right.isdigit()
             else:
-                corrected = _DIGIT_LIKE_MAP.get(char, char)
-                if not corrected.isdigit():
-                    return
-            normalized.append(corrected)
-            substitutions += corrected != char
+                fixed_left = ''.join(_DIGIT_LIKE_MAP.get(char, char) for char in left)
+                fixed_right = ''.join(_LETTER_LIKE_MAP.get(char, char) for char in right)
+                valid = fixed_left.isdigit() and fixed_right.isalpha()
 
-        candidate = ''.join(normalized)
-        formatted = format_compact(candidate)
-        if not formatted:
-            return
-        score = (substitutions, -len(candidate))
-        if best_score is None or score < best_score:
-            best_score = score
-            best_value = formatted
+            if not valid:
+                continue
 
-    for _pattern, layout, _group_sizes in _PLATE_PATTERNS:
-        if len(layout) == len(compact):
-            try_layout(compact, layout)
+            candidate = fixed_left + fixed_right
+            formatted = format_compact(candidate)
+            if not formatted:
+                continue
+
+            substitutions = sum(a != b for a, b in zip(left + right, candidate))
+            score = (substitutions, -len(candidate))
+            if best_score is None or score < best_score:
+                best_score = score
+                best_value = formatted
+
+    for value in slices:
+        try_orientation(value, left_is_letters=True)
+        try_orientation(value, left_is_letters=False)
 
     return best_value
 
 
 def is_strict_plate(plate: str) -> bool:
-    compact = ''.join(c for c in str(plate).upper() if c.isalnum())
-    formatted = clean_plate_text(compact)
-    return formatted == plate
+    return bool(re.fullmatch(r'(?:[A-Z]{2,4} \d{3,4}|\d{3,4} [A-Z]{2,4})', plate))
 
 
 def is_demo_strict_plate(plate: str) -> bool:
